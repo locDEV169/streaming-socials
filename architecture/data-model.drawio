@@ -1,0 +1,170 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-12-08T08:49:14.000Z" agent="Codex" version="24.7.17">
+  <diagram id="sti-data-model-v1" name="STI Data Model">
+    <mxGraphModel dx="2200" dy="1400" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2200" pageHeight="1400" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="lane_pg" value="1. CONTROL PLANE - SUPABASE POSTGRESQL" style="swimlane;html=1;rounded=1;startSize=34;horizontal=1;collapsible=0;fontStyle=1;fontSize=15;whiteSpace=wrap;fillColor=#f4ecff;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="30" y="110" width="360" height="1080" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_bronze" value="2. BRONZE - SUPABASE STORAGE" style="swimlane;html=1;rounded=1;startSize=34;horizontal=1;collapsible=0;fontStyle=1;fontSize=15;whiteSpace=wrap;fillColor=#fff2e6;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="410" y="110" width="280" height="1080" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_silver" value="3. SILVER - ICEBERG FACTS" style="swimlane;html=1;rounded=1;startSize=34;horizontal=1;collapsible=0;fontStyle=1;fontSize=15;whiteSpace=wrap;fillColor=#e6ffff;strokeColor=#009999;" vertex="1" parent="1">
+          <mxGeometry x="710" y="110" width="650" height="1080" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_gold" value="4. GOLD - ICEBERG ANALYTICS" style="swimlane;html=1;rounded=1;startSize=34;horizontal=1;collapsible=0;fontStyle=1;fontSize=15;whiteSpace=wrap;fillColor=#fff9e6;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1380" y="110" width="790" height="1080" as="geometry" />
+        </mxCell>
+        <mxCell id="e_source_config" value="1 : many" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="sources" target="configs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_seed_config" value="seed version" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="seeds" target="configs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_config_run" value="1 : many" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="configs" target="runs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_run_errors" value="1 : many" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="runs" target="errors">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_run_manifest" value="1 : many" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="runs" target="manifests">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_manifest_raw" value="object pointer" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="manifests" target="raw">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_raw_trend" value="validate / normalize" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="raw" target="trend_obs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_raw_content" value="enrichment output" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="raw" target="content">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_trend_evidence" value="selected trends" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="trend_obs" target="evidence">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_content_evidence" value="sampled items" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="content_sightings" target="evidence">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_content_metrics" value="1 : many" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="content" target="content_metrics">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_content_tags" value="bridge" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="content" target="tags_sounds">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_trend_entities" value="resolve aliases" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="trend_obs" target="entities">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_evidence_members" value="evidence lineage" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="evidence" target="members">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_entities_members" value="canonical trend" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="entities" target="members">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_entities_snapshots" value="aggregate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="entities" target="snapshots">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_metrics_snapshots" value="score inputs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="content_metrics" target="snapshots">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_entities_rel" value="match" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="entities" target="relationships">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_rel_opps" value="candidate evidence" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="relationships" target="opportunities">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_snapshot_ai" value="batch analyst" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#666666;" edge="1" parent="1" source="snapshots" target="insights">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_content_sightings" value="observed by" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#0288d1;" edge="1" parent="1" source="content" target="content_sightings">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="title" value="Social Trend Intelligence - Logical Data Model" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=22;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="30" y="20" width="1500" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="Four pipelines | Control plane + Bronze + Silver + Gold | Logical schema only - not deployed DDL" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=13;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="30" y="60" width="1900" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="sources" value="sources&#10;Provider/source mode registry&#10;PK source_id | platform, provider, mode&#10;Yugenox and Dami remain separate" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="50" y="165" width="320" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="configs" value="source_configs&#10;Immutable version per source_id + market_scope&#10;Includes enrichment_enabled + limits&#10;Run captures config_id + fingerprint" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="50" y="315" width="320" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="seeds" value="seed_sets / seed_terms&#10;Immutable query-set versions&#10;Instagram Search attribution&#10;FK seed_set_id" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="50" y="485" width="320" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="runs" value="collection_runs&#10;execution_status separate from result_state&#10;completeness_state + is_truncated&#10;source_config_id + parent_run_id" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="50" y="635" width="320" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="errors" value="collection_errors&#10;One row per failed stage/attempt&#10;FK run_id | redacted details" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="50" y="825" width="320" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="manifests" value="object_manifests&#10;Object key, checksum, counts, schema&#10;expires_at / deleted_at&#10;FK run_id" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="50" y="960" width="320" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="raw" value="Raw JSON / JSONL&#10;Provider response per source/mode/market/run&#10;Append-only, including partial payloads&#10;Pointer referenced by manifest" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="430" y="180" width="240" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="bronze_policy" value="7-day raw TTL&#10;Automatic delete&#10;Manifest retains checksum and deletion state&#10;Do not keep full raw payload in PostgreSQL" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#fffaf0;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="430" y="415" width="240" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="trino" value="Trino transforms and queries Iceberg&#10;Analytics Bucket + Trino compatibility spike required before Silver/Gold live" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="430" y="640" width="240" height="155" as="geometry" />
+        </mxCell>
+        <mxCell id="serving" value="API serving path&#10;Silver: normalized detail/evidence&#10;Gold: summaries/rankings&#10;Never serve raw Bronze by default" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#999999;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="430" y="850" width="240" height="135" as="geometry" />
+        </mxCell>
+        <mxCell id="trend_obs" value="trend_observations&#10;One source item per run/window&#10;Source rank/count + seed attribution&#10;Market/source/run + raw pointer" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#009999;" vertex="1" parent="1">
+          <mxGeometry x="730" y="165" width="290" height="155" as="geometry" />
+        </mxCell>
+        <mxCell id="content" value="content_items&#10;Platform-level public content identity&#10;Key: platform + stable external ID&#10;No source_id or market ownership" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#009999;" vertex="1" parent="1">
+          <mxGeometry x="1045" y="165" width="290" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="content_metrics" value="content_metric_snapshots&#10;One content/source/run/market/capture time&#10;Views, likes, comments, shares, saves&#10;Missing values remain NULL" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#009999;" vertex="1" parent="1">
+          <mxGeometry x="1045" y="340" width="290" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="creators" value="creators + creator_metric_snapshots&#10;Platform-scoped identity&#10;Time-varying public creator metrics" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#009999;" vertex="1" parent="1">
+          <mxGeometry x="730" y="365" width="290" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="tags_sounds" value="hashtags / sounds&#10;content_hashtags / content_sounds&#10;Many-to-many bridges&#10;Only when provider returns fields" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#009999;" vertex="1" parent="1">
+          <mxGeometry x="730" y="525" width="290" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="evidence" value="trend_content_evidence&#10;Links trend observation to content sighting&#10;Selection rank + match method&#10;Preserves evidence lineage" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#009999;" vertex="1" parent="1">
+          <mxGeometry x="1045" y="525" width="290" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="quarantine" value="data_quarantine&#10;Invalid row + rule + run + Bronze pointer&#10;Raw object remains available until TTL" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="880" y="720" width="290" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="entities" value="trend_entities / trend_aliases&#10;Canonical topics and observed aliases&#10;Match method, confidence, evidence&#10;Do not merge on spelling alone" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="165" width="345" height="155" as="geometry" />
+        </mxCell>
+        <mxCell id="members" value="trend_members&#10;Canonical trend &lt;-&gt; evidence bridge&#10;Evidence ID + confidence + algorithm version" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1780" y="165" width="350" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="snapshots" value="trend_snapshots&#10;Grain: trend x platform x market x source type x window&#10;Source rank, metrics, score components&#10;Growth/lifecycle only with enough history" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="365" width="345" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="relationships" value="trend_relationships&#10;Cross-platform/market match evidence&#10;Method, confidence, algorithm version" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1780" y="365" width="350" height="135" as="geometry" />
+        </mxCell>
+        <mxCell id="opportunities" value="opportunity_candidates&#10;Global-to-Vietnam candidate/window&#10;Evidence + score components&#10;Distinguish not-observed from no-data" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="600" width="345" height="155" as="geometry" />
+        </mxCell>
+        <mxCell id="insights" value="ai_insights&#10;Batch output linked to trend/window/evidence&#10;Provider/model + prompt version + status&#10;AI separate from enrichment; off by default" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1780" y="600" width="350" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="gate" value="IMPLEMENTATION GATES&#10;TikTok provider/schema/geo-scope pending&#10;Analytics Bucket + Trino spike pending&#10;Derived-data retention not decided" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#fffaf0;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1540" y="830" width="390" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="note" value="Lineage: Gold snapshot/insight -&gt; Silver evidence/sighting -&gt; Bronze object -&gt; run/config/provider version. Bronze TTL is only for raw objects; retain manifest lineage after expiry. Silver/Gold are queryable consumer data; PostgreSQL is operational metadata." style="rounded=1;whiteSpace=wrap;html=1;align=left;spacing=10;fontSize=12;fillColor=#f5f5f5;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1220" width="2140" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="content_sightings" value="content_sightings&#10;One content observation per source/run/market/seed&#10;source_id + source_config_id + run_id&#10;Returned position + raw pointer" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#e1f5fe;strokeColor=#0288d1;" vertex="1" parent="1">
+          <mxGeometry x="730" y="705" width="290" height="145" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

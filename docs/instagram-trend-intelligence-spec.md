@@ -1,7 +1,7 @@
 # Đặc tả Social Trend Intelligence (Instagram + TikTok)
 
-**Trạng thái:** Đặc tả đã hợp nhất theo lựa chọn trong shared chat; chờ xác nhận chi tiết triển khai và ngân sách.  
-**Phạm vi đã chốt:** Instagram + TikTok; Việt Nam + Global; lịch thu thập mục tiêu mỗi giờ; không gồm YouTube.  
+**Status:** Scope set to four pipelines (Instagram/TikTok x Global/Vietnam discovery) with bounded enrichment. TikTok provider feasibility, enrichment pricing/quotas, and Supabase Analytics Bucket/Trino remain pre-live gates.
+**Product scope:** Instagram + TikTok; Vietnam + Global; no YouTube. **POC:** all four pipelines, daily at 15:00 `Asia/Ho_Chi_Minh`, bounded enrichment; AI Analyst is separate and off by default.
 **Nguồn đầu vào:** [ChatGPT share](https://chatgpt.com/share/6b165bd7-0180-83ec-9f0c-57cf7500100f), tài liệu Apify và kiến trúc hiện có trong repo.
 
 ## 1. Mục tiêu
@@ -31,12 +31,13 @@ Mỗi record phải có `platform`, `market`, `source_type`, `source_id`, `colle
 
 | Pipeline | Nguồn đề xuất | Diễn giải |
 | --- | --- | --- |
-| Instagram Global | `yugenox/instagram-trends-scraper` | Instagram Trends Board chung; keyword, rank, post count, featured reel, profiles/categories và top posts tùy cấu hình. Không có country input. Dùng làm `GLOBAL` board proxy, không đại diện mọi quốc gia. |
-| Instagram Vietnam | Keyword/hashtag/Reels discovery bằng Actor Instagram scraper; có thể bổ sung `agentx/instagram-trending-scraper` với `country: Vietnam` | Đây là discovery theo seed/locale và tín hiệu nội dung, không phải bảng xếp hạng quốc gia chính thức. Country ảnh hưởng locale/ranking nhưng không đảm bảo nội dung/creator ở Việt Nam. |
+| Instagram Global | Production: `yugenox/instagram-trends-scraper`; POC đối chiếu: `dami_studio/instagram-trends-scraper` | Cả hai thu thập Instagram Trends Board chung, không có country input. Dùng làm `GLOBAL` board proxy, không đại diện mọi quốc gia. Chỉ chọn một Actor cho lịch production sau POC; không cộng rank hai nguồn thành một bảng. |
+| Instagram Vietnam | Production: `apify/instagram-search-scraper` với seed hashtag/từ khóa được quản lý | Search theo seed để tạo tín hiệu discovery; lưu `market=VN_DISCOVERY`, `source_type=seed_search`/`hashtag_search`. Kết quả không phải bảng xếp hạng quốc gia chính thức và không tự xác nhận geo-scope. |
+| Instagram Explore/Reels (tùy chọn) | `agentx/instagram-trending-scraper`, chỉ bật khi có nhu cầu riêng | Bổ sung Explore/Reels snapshot; `country: Vietnam` chỉ là locale/ngôn ngữ, không phải lọc IP/nguồn gốc địa lý. Tính phí theo lần chạy và từng kết quả, đồng thời lưu media tự động; không nằm trong lịch mặc định. |
 | TikTok Global | TikTok discovery Actor cho `trending_feed`, global chart hoặc hashtag/topic search | Lưu riêng loại feed/chart/search. Search theo keyword không mặc nhiên là ranking Global. |
 | TikTok Vietnam | TikTok Creative Center region `VN` và/hoặc Actor hỗ trợ feed/hashtag/creator theo `region: VN` | Ưu tiên nguồn Creative Center cho trend hashtag khu vực khi khả dụng. Với Actor, xác minh chính xác mode nào được geo-scope; query/search mode có thể không lọc quốc gia. |
 
-Actor adapters phải thay thế được mà không đổi schema/dashboard. Tài liệu, input, output, giới hạn, giá và khả năng theo vùng thay đổi; kiểm tra lại trước mỗi lần nâng phiên bản. Tham khảo: [Yugenox Instagram Trends](https://apify.com/yugenox/instagram-trends-scraper), [AgentX Instagram Explore](https://apify.com/agentx/instagram-trending-scraper), [Coregent TikTok discovery](https://apify.com/coregent/tiktok-trend-discovery-scraper), [Unseenuser TikTok trends](https://apify.com/unseenuser/tiktok-search-scraper), [TikTok Creative Center VN](https://ads.tiktok.com/creative/creativeCenter/trends?region=VN).
+Actor adapters phải thay thế được mà không đổi schema/dashboard. Tài liệu, input, output, giới hạn, giá và khả năng theo vùng thay đổi; kiểm tra lại trước mỗi lần nâng phiên bản. Tham khảo: [Yugenox Instagram Trends](https://apify.com/yugenox/instagram-trends-scraper), [Dami Studio Instagram Trends](https://apify.com/dami_studio/instagram-trends-scraper), [Apify Instagram Search](https://apify.com/apify/instagram-search-scraper), [AgentX Instagram Explore](https://apify.com/agentx/instagram-trending-scraper), [Coregent TikTok discovery](https://apify.com/coregent/tiktok-trend-discovery-scraper), [Unseenuser TikTok trends](https://apify.com/unseenuser/tiktok-search-scraper), [TikTok Creative Center VN](https://ads.tiktok.com/creative/creativeCenter/trends?region=VN).
 
 ### Gắn nhãn thị trường
 
@@ -45,66 +46,55 @@ Actor adapters phải thay thế được mà không đổi schema/dashboard. T�
 - `VN_DISCOVERY`: query/hashtag/locale discovery nhằm nghiên cứu Việt Nam nhưng không có ranking theo quốc gia được bảo đảm.
 - `market_confidence`: mức tin cậy về địa lý nguồn, không phải độ chính xác của nội dung. Confidence phải đi cùng `source_type` và không được dùng để khẳng định quốc tịch/vị trí creator.
 
-## 3. Lịch thu thập và quản lý chi phí
+## 3. Collection schedule and cost management
 
-**Mục tiêu lịch:** hourly cho bốn luồng chính: TikTok VN, TikTok Global, Instagram Global, Instagram VN. Các job tốn kém hơn chạy thưa hơn để kiểm soát chi phí:
+All four logical pipelines run daily at 15:00 `Asia/Ho_Chi_Minh` (`0 15 * * *`); store event and run timestamps in UTC. Hourly collection remains a post-POC target. Each source/mode run is isolated so a failure does not block the other pipelines.
 
-| Job | Lịch mục tiêu | Ghi chú |
-| --- | --- | --- |
-| TikTok VN/Global trend feed hoặc hashtag ranking | 1 giờ | Chọn mode có market scope rõ; snapshot kể cả khi không có record mới. |
-| Instagram Global Trends Board | 1 giờ | Bắt đầu `TRENDING_NOW`, postsPerKeyword thấp; mở rộng sections sau khi tính budget. |
-| Instagram VN seed/hashtag discovery | 1 giờ | Theo dõi tập seed có quản lý, snapshot kết quả; ranking nội bộ, không phải ranking Instagram chính thức. |
-| Instagram VN Reels enrichment | 3 giờ | Không lấy toàn bộ bài của mọi keyword mỗi giờ. |
-| TikTok sounds và creator enrichment | 3–6 giờ | Chỉ enrich trend/creator đáng chú ý. |
-| AI deep analysis | 6 giờ hoặc theo yêu cầu | Phân tích batch những xu hướng mới/tăng nhanh, tránh gọi LLM mỗi record. |
-| Daily trend report | 24 giờ | Tóm tắt có dẫn chứng và freshness. |
+The four pipelines are Instagram Global, Instagram Vietnam discovery, TikTok Global and TikTok Vietnam. Yugenox and Dami are provider runs comparing the same Instagram Global pipeline, not separate pipelines. Run bounded enrichment after primary trend collection within the same daily window, with separate limits and cost accounting.
 
-Incremental scraping nghĩa là giảm enrichment lặp lại; vẫn cần snapshot định kỳ để đo biến động. Deduplicate theo platform + external ID + snapshot/run. Chặn concurrent run trùng nguồn/mode; cấu hình concurrency, `maxItems`, Apify budget limit và cảnh báo chi phí trước production.
+| Pipeline | Primary collection | Enrichment | Market label |
+|---|---|---|---|
+| Instagram Global | Yugenox Trends; Dami comparison during POC; `TRENDING_NOW` | Sample public posts/Reels and supported creator metrics for selected trends | `GLOBAL` board proxy |
+| Instagram Vietnam | Apify Instagram Search with a versioned seed set | Sample public posts/Reels and supported creator metrics | `VN_DISCOVERY` |
+| TikTok Global | Global trends/feed provider; provider/mode require feasibility validation | Sample public videos and supported creator metrics | `GLOBAL` only when source scope proves it |
+| TikTok Vietnam | Region-filtered trends provider; validate geo-scope before use | Sample public videos and supported creator metrics | `VN` when verified, otherwise `VN_DISCOVERY` |
 
-## 4. Bốn pipeline thu thập
+Proposed bounded POC defaults (validate billing semantics before live): max 100 primary trend/search rows per logical pipeline per run; enrich up to 10 selected trend candidates and 3 public content items per candidate (30 content items/pipeline/run); at most 20 unique creator records per run. Do not bulk-download media. AgentX remains deferred until separately approved because it stores media and has per-run/result costs.
+
+Bronze raw objects are automatically deleted after 7 days. This TTL does not apply to Silver/Gold or AI insight history; retain analytical snapshots for trend history until a separate policy is decided. Dami comparison ends after the agreed comparison period and Actor selection.
+
+## 4. Four POC pipelines (Instagram and TikTok x Global and Vietnam)
+
+Each platform/market run follows these stages and keeps its source-specific contract and provenance:
+
+1. Schedule an independent run with `run_id`, source, mode, platform, market, observation window and secret-free config fingerprint.
+2. Collect trend/search rows; persist raw payload and manifest in Bronze.
+3. Validate schema, limits, source/market labels and timestamps; normalize/deduplicate into Silver and quarantine invalid rows.
+4. Select bounded trend candidates and fetch public post/video evidence plus supported metrics, creators, hashtags and sounds. Link every enrichment row to parent trend, source, run and capture time. Missing fields remain NULL.
+5. Build Gold observations and scores from comparable platform, market, source type and time windows. Growth/lifecycle remain unavailable until comparable history exists.
+6. Optionally run a batch AI Analyst on validated evidence; store provider/model, prompt version, evidence IDs, generated time, status and result. Insufficient evidence returns `insufficient_data`.
 
 ### A. Instagram Global
 
-Input khởi điểm (xác nhận lại schema Actor khi triển khai):
+Use Yugenox as the Global board baseline and Dami as a paired POC comparison. Keep separate runs and compare coverage, rank overlap, schema/null rate, reliability, latency and cost; do not combine rows as unique coverage. Enrichment is bounded; featured Reel fields are not assumed to be full post metric snapshots.
 
-```json
-{
-  "sections": ["TRENDING_NOW"],
-  "postsPerKeyword": 3,
-  "newerThan": "7 days",
-  "maxItems": 1000
-}
-```
+### B. Instagram Vietnam discovery
 
-Workflow: lấy board → lưu trend rows/rank/post count → lấy sample posts theo keyword → enrich caption, hashtag và engagement khi nguồn trả về → tạo snapshot mỗi run. Không lấy toàn bộ 400 entries × nhiều posts trong mọi giờ nếu chưa phê duyệt chi phí.
-
-### B. Instagram Vietnam
-
-Instagram không cung cấp cùng loại board quốc gia đáng tin cậy trong Actor Global. Dùng discovery nhiều nguồn:
-
-1. Seed keyword tiếng Việt/Anh theo taxonomy và ngành hàng.
-2. Seed hashtag (ví dụ beauty, fashion, food, travel, technology) có version/config và lịch rà soát.
-3. Thu thập public Reels/posts từ keyword/hashtag; ưu tiên bài 24–72 giờ gần nhất nếu Actor hỗ trợ lọc ngày.
-4. Tính thứ hạng nội bộ từ freshness, tốc độ tăng engagement, độ phủ creator và mức phù hợp ngôn ngữ/nội dung Việt Nam.
-5. Gắn nhãn `VN_DISCOVERY` và mô tả kết quả là quan sát thị trường theo seed, không phải ranking chính thức.
-
-`agentx/instagram-trending-scraper` có thể bổ sung Explore locale Vietnam; lưu `source_type=explore_locale` và không thay thế discovery/market validation.
+Use `apify/instagram-search-scraper` on a versioned seed set. Proposed initial set: five themes (beauty, fashion, food, travel, technology), each with one Vietnamese and one English query. Use `POPULAR_REELS`, max 10 primary results/seed and 100 total/day. Deduplicate while preserving seed attribution, rank, post time and directly returned metrics. Label `VN_DISCOVERY`; this is not an official Vietnam ranking.
 
 ### C. TikTok Global
 
-Dùng Actor hỗ trợ global trending feed/chart cho loại dữ liệu đó. Keyword/hashtag search được lưu riêng dưới `source_type=keyword_search`/`hashtag_search`; không gắn nhãn Global trending board nếu nguồn chỉ trả kết quả search. Có thể thu video, hashtag, sounds và creator theo giai đoạn.
+This pipeline is in scope, but provider and mode are not selected yet. Before live, validate a Global trends/feed mode, output contract, ranking semantics, caps, price and pagination. Keyword search alone is not a Global trends board.
 
 ### D. TikTok Vietnam
 
-Ưu tiên Creative Center với region `VN` cho hashtag trends chính thức theo khu vực. Dùng Actor hỗ trợ `region=VN` cho trending feed/popular hashtags/creators khi mode xác nhận có geo-scope. Search-by-keyword/hashtag phải được lưu là discovery, vì input region không nhất thiết lọc search results.
+This pipeline is in scope, but provider and mode are not selected yet. Prefer a region-filtered Creative Center/feed mode only after geographic scope is verified. Without geo evidence, use `VN_DISCOVERY`, not `VN`.
 
-### Chu trình thực thi chung
+### Enrichment and AI Analyst
 
-1. Scheduler tạo job có `run_id`, source, market, mode, window và input đã bỏ secret.
-2. Actor adapter start run → poll status có backoff → lấy dataset sau khi hoàn tất.
-3. Validate schema, item count, market/source labels; ghi raw payload và run manifest.
-4. Chạy normalize/dedup/enrichment và tính snapshot score.
-5. Lỗi ở nguồn nào thì đánh dấu nguồn đó; các nguồn khác tiếp tục cập nhật.
+Enrichment is a required stage of the full analyst data flow. It is enabled and limited per `(source_id, market_scope, config_version)` in immutable `source_configs`; every run captures that config ID and fingerprint. A new setting creates a new config version. It adds bounded public content evidence, repeated metrics snapshots where available, creator metrics and hashtag/sound relationships where supported. Unsupported provider fields are marked unavailable/deferred, never fabricated. Preserve lineage to trend, source, run and capture time.
+
+`AI_ANALYST_ENABLED=false` remains the default; it is a separate switch from enrichment. To execute AI, configure provider/model, secret, output contract and spend cap. Run AI in batch after validation, never once per raw item. Forecasting remains out of scope until sufficient history and backtesting.
 
 ## 5. Chuẩn hóa và ghép trend
 
@@ -115,36 +105,37 @@ Dùng Actor hỗ trợ global trending feed/chart cho loại dữ liệu đó. K
 - Cross-platform matching kết hợp normalized keyword, embedding/semantic similarity, caption similarity, hashtag co-occurrence và topic classification. Lưu confidence/method; trường hợp confidence thấp cần review, không gộp tự động.
 - Không so trực tiếp số view giữa Instagram và TikTok như cùng một thước đo. Chuẩn hóa percentile theo platform + market + source type.
 
-## 6. Data model
+## 6. Database and storage
 
-Tài liệu repo hiện dùng Airflow + MinIO + Iceberg/Trino cho lakehouse. Đề xuất mở rộng catalog hiện có và tạo serving API riêng; không ép trend data vào bảng comments/sentiment. Nếu chọn PostgreSQL làm transactional serving store thì cần chốt đồng bộ và source of truth trước migration.
+| Layer | Current decision | Status |
+|---|---|---|
+| Raw object storage (Bronze) | Supabase Storage S3-compatible bucket `sti-bronze` | Selected; verify S3 operations and credentials |
+| Analytics lake (Silver/Gold) | Supabase Analytics Bucket with Iceberg REST Catalog and Parquet; Trino for transforms/queries | Target selected; alpha feature and Trino compatibility are not yet proven |
+| Operational relational database | Supabase PostgreSQL for sources, configs, runs, errors and operational metadata | Selected for control plane; migrations/schema not implemented |
+| Serving database/API projection | Optional PostgreSQL projection rebuilt from Iceberg Gold | Not decided; do not make it a competing source of truth |
 
-### Collection/monitoring
+There is no single database holding every layer: the selected design is Supabase PostgreSQL + Supabase Storage + Supabase Analytics Bucket/Iceberg, with Trino as the query/transform engine. The only confirmed product choice is this documented target; there is no application schema/migration in the repository yet.
 
-- `sources`: platform, actor/source name, source_type, version, active state.
-- `source_configs`: mode, market, schedule, seed set, limits; secret chỉ tham chiếu secret store.
-- `collection_runs`: run_id, source_id, market, status, started/finished_at, dataset_id, rows, cost estimate, schema version.
-- `collection_errors`: run_id, stage, error class/message, retry count, occurred_at.
+### Logical data model
 
-### Raw and normalized
+Kiến trúc đã chốt dùng Supabase thay MinIO: Supabase Storage S3-compatible File bucket cho Bronze raw; Supabase Analytics Bucket cho Iceberg Silver/Gold và Iceberg REST Catalog; Trino xử lý/truy vấn; PostgreSQL control plane lưu metadata vận hành. Không ép trend data vào bảng comments/sentiment. Analytics Buckets đang ở alpha và Trino chưa được xác nhận tương thích trong project; đây là điều kiện POC tích hợp trước khi bật pipeline Silver/Gold. Nếu chọn PostgreSQL làm transactional serving store thì cần chốt đồng bộ và source of truth trước migration.
 
-- Bronze `raw_trend_items`: append-only raw JSON, source/run provenance, collected_at, external ID.
-- Silver `social_posts`: platform, external_id, creator_id, caption, URL, language, market/source_type.
-- Silver `post_metrics_snapshots`: post_id, views/plays, likes, comments, shares, saves, captured_at.
-- Silver `creators` + `creator_metrics_snapshots`: creator identity and time-varying public counts.
-- Silver `hashtags` + `post_hashtags`: normalized hashtag and membership.
+### Table definitions
 
-### Trend intelligence
+The detailed logical schema, table grain, keys, fields, relationships, storage ownership and open decisions are maintained in [data-model-tables.md](data-model-tables.md). In summary:
 
-- `trend_entities`: canonical name, category, language, created_at.
-- `trend_aliases`: trend_id, alias, normalized_alias, platform, match_method, confidence.
-- `trend_members`: trend_id, post_id/hashtag_id, membership confidence and evidence.
-- Gold `trend_snapshots`: trend_id, platform, market, source_type, volume, score, rank, lifecycle, captured_at, source_confidence.
-- `trend_relationships`: cross-platform/market links, similarity, relationship type and evidence.
-- `trend_classifications`, `ai_insights`, `content_recommendations`, `trend_predictions` (prediction tables reserved for later phase).
-- `alerts`, `alert_rules`, `system_health`, `api_usage`.
+- PostgreSQL control plane: `sources`, `source_configs`, versioned `seed_sets`/`seed_terms`, `collection_runs`, `collection_errors`, and `object_manifests`.
+- Bronze: the only layer that stores unmodified provider payloads (raw JSON/JSONL) in Supabase Storage; PostgreSQL manifests point to those objects.
+- Silver: normalized `trend_observations`, content identity plus `content_sightings`, metric snapshots, creators, hashtags/sounds and evidence bridges. This layer holds queryable normalized detail/evidence for consumers.
+- Gold: canonical trend entities/aliases/members, `trend_snapshots`, `trend_relationships`, opportunity candidates, and `ai_insights` when enabled. This layer holds derived rankings, scores and summary products for consumers.
+- The API/consumers read Silver/Gold, not Bronze raw by default. Preserve `source_id` to the source registry and `run_id`/platform/market/time lineage. Missing metrics stay NULL. Bronze TTL is 7 days; derived-data retention is a separate decision.
+- `collection_runs` separates `execution_status` from `result_state` and completeness/truncation; empty successful results are not failures.
+- `content_items` is platform identity only. Source/market/query attribution belongs in `content_sightings` and `trend_content_evidence`.
+- Enrichment enablement is versioned per `(source_id, market_scope, config_version)` in `source_configs`; each run references the exact config version/fingerprint. AI Analyst remains a separate switch.
 
-Logical unique keys: `platform + external_id` for posts; `source_id + run_id + item_id` for raw items; `trend_id + platform + market + source_type + captured_at` for snapshots. Missing metrics remain NULL, not zero.
+Stable IDs: prefer provider external IDs. If unavailable, use a documented actor-specific key from stable fields, scoped by `source_id` and mode; observation identity also includes `run_id` so snapshots persist. Never use rank as an identifier. If no stable content ID or verified canonical URL exists, do not deduplicate across runs.
+
+The PostgreSQL serving projection remains undecided. Iceberg Gold is the intended analytics history source of truth, subject to the Supabase Analytics Bucket and Trino compatibility spike.
 
 ## 7. Trend detection and scoring
 
@@ -201,7 +192,7 @@ Every AI insight stores `model/provider`, prompt/version, evidence IDs, generate
 
 ## 9. Backend API contract
 
-Suggested FastAPI service boundary (implementation stack can follow repo conventions):
+Suggested FastAPI service boundary (implementation stack can follow repo conventions). Consumers query normalized Silver for detail/evidence and Gold for summaries/rankings; the API does not expose raw Bronze payloads by default. The direct Trino vs rebuildable PostgreSQL projection serving path remains DEC-04.
 
 ```text
 /api/v1/overview
@@ -251,14 +242,14 @@ Recommended logical components:
 ```text
 Apify / TikTok Creative Center adapters
   → scheduler (Airflow DAGs; n8n only if intentionally selected for lightweight automation)
-  → raw object storage (MinIO)
+  → Supabase Storage S3 endpoint (Bronze raw bucket)
   → normalization + deduplication + enrichment
   → Iceberg Silver / Gold (Trino)
   → STI API (FastAPI or repo-standard API)
   → dashboard (existing BI/shared UI shell; product choice TBD)
 ```
 
-The current repo already documents Airflow, MinIO, Iceberg and Trino. Reuse these for ingestion/history unless implementation review shows otherwise. Keep the STI schema and API boundary separate from sentiment/comment workflows. The linked chat suggested PostgreSQL + FastAPI + Redis + n8n + Next.js and a separate backend/database with shared UI shell; this remains an alternative deployment shape, not a confirmed repo change. Avoid introducing both Iceberg and PostgreSQL as competing sources of truth without a defined serving/sync strategy.
+The current repo documents Airflow, Iceberg and Trino. For STI, Supabase Storage is the selected MinIO replacement for Bronze; Supabase Analytics Buckets are selected as the Iceberg storage/catalog target, gated on a Trino integration POC because the service is alpha. Keep the STI schema and API boundary separate from sentiment/comment workflows. The linked chat suggested PostgreSQL + FastAPI + Redis + n8n + Next.js and a separate backend/database with shared UI shell; this remains an alternative deployment shape, not a confirmed repo change. Avoid introducing both Iceberg and PostgreSQL as competing sources of truth without a defined serving/sync strategy.
 
 Suggested modules: `collectors/instagram`, `collectors/tiktok`, `processors/normalize`, `trend_engine`, `ai`, `api`, `dashboard`, `monitoring`. Actor-specific fields stay inside adapters; shared schema is platform-neutral with nullable platform-specific extensions.
 
@@ -272,28 +263,28 @@ Track Last Successful Run, success rate, records, duplicate rate, missing metric
 - Preserve partial runs as `PARTIAL`; don't overwrite latest successful snapshot.
 - Alert after repeated missing/stale runs; isolate failures by actor/source.
 - Detect sudden count/schema shifts and cost-limit overruns.
-- Dashboard marks data stale after two missed hourly windows, configurable by source.
+- Dashboard marks data stale relative to each source's configured cadence (during POC, daily runs; after production cadence is enabled, hourly windows), configurable by source.
 
 ## 13. Security and data use
 
-Store `APIFY_TOKEN` and AI credentials only in backend secret storage. Exclude secrets from inputs/logs/client bundle. Collect public data consistent with source terms and applicable policies. Decide retention for captions, creator metadata, post URLs and media before production; prefer storing metadata/URLs over downloading media unless needed and permitted. Record provenance for deletion/correction workflows.
+Store Apify, TikTok provider, Supabase S3 and optional AI credentials only in backend secret storage. Bronze raw is automatically deleted after 7 days; this TTL does not cover Silver/Gold history. Bounded public-content enrichment is part of the four-pipeline POC after provider/cost validation; no bulk media download. No app auth or human deletion approval is required, but service credentials are required.
 
 ## 14. Delivery phases
 
 | Phase | Priority | Deliverable |
 | --- | --- | --- |
-| 1. Data foundation | P0 | Apify adapters, four market/platform pipelines, hourly schedule, raw storage, run manifests, cost/health metrics. |
+| 1. Data foundation | P0 | Four platform/market pipelines, daily 15:00 schedule, Bronze raw, manifests, provider feasibility, bounded enrichment, cost/health metrics. TikTok source validation and Supabase Analytics Bucket/Trino spike gate live Silver/Gold. |
 | 2. Trend engine | P0 | Normalize/deduplicate, schema, taxonomy, snapshots, growth and lifecycle calculations. |
 | 3. Intelligence | P1 | Cross-platform matching, Global → VN opportunities, creator analysis, batch AI insights, alerts. |
 | 4. Dashboard/API | P1 | Overview, Global/VN, comparison, explorer/detail, data health. |
 | 5. Optimization | P2 | Forecast backtesting, anomaly detection, cost tuning, model evaluation, trend migration analysis. |
 
-Start with hourly trend history and source quality. Do not ship AI forecasting before sufficient history and evaluation.
+Start with daily POC trend history and source quality. Evaluate a move to hourly collection after the POC; do not ship AI forecasting before sufficient history and evaluation.
 
 ## 15. Acceptance criteria
 
-1. Instagram and TikTok each produce isolated Global and Vietnam-scoped/discovery pipelines with truthful `source_type` and market labels.
-2. Main collection jobs target hourly cadence; slower enrichment is separately scheduled/configurable.
+1. **POC:** enable four platform/market pipelines: Instagram Global Trends (Yugenox baseline + Dami comparison), Instagram `VN_DISCOVERY`, TikTok Global trends and TikTok Vietnam. Keep source/market provenance; use `VN_DISCOVERY` unless geo-scope is verified.
+2. All four pipelines run daily at 15:00 `Asia/Ho_Chi_Minh`; run bounded enrichment after collection. Hourly is post-POC; `AI_ANALYST_ENABLED=false` by default.
 3. Each run is auditable and raw snapshots are retained; reruns are idempotent.
 4. A failed source does not block other pipelines and dashboard freshness exposes the failure.
 5. Growth/rank comparisons only use comparable source, platform, market and time windows.
@@ -304,13 +295,14 @@ Start with hourly trend history and source quality. Do not ship AI forecasting b
 
 ## 16. Decisions still open
 
-These do not change the confirmed product scope, but should be resolved before production:
+These decisions must be resolved before the corresponding four-pipeline/enrichment live runs:
 
-1. Collection strategy: **Hybrid (recommended in shared chat)**—Apify plus official regional sources where useful—or 100% Apify/custom collectors.
-2. Content depth: full Trends + Posts + Creators + Hashtags + Sounds, or phase/limit costly enrichments.
-3. UI integration: separate workspace, integrated existing dashboard, or shared UI shell with independent backend/data model. Shared UI shell + separate STI backend is the linked-chat recommendation.
-4. Final serving stack/API deployment and whether existing Iceberg/Trino remains source of truth or a separate PostgreSQL serving store is introduced.
-5. Monthly Apify/AI budget, retention policy, alert channels, seed owners and score thresholds.
+1. Final source mix (Apify, official regional sources or custom collectors) for each logical pipeline.
+2. TikTok provider/mode, geo-scope, cost and output limits before live collection.
+3. Exact enrichment field/cadence retention beyond raw Bronze and the POC comparison duration.
+4. UI integration: separate workspace, integrated existing dashboard, or shared UI shell with independent backend/data model. Shared UI shell + separate STI backend is the linked-chat recommendation.
+5. Final serving stack/API deployment and whether existing Iceberg/Trino remains source of truth or a separate PostgreSQL serving store is introduced.
+6. Production Apify/AI budget, alert channels, long-term seed owner and score thresholds.
 
 ## Repo impact
 

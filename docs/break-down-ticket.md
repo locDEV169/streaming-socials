@@ -2,70 +2,83 @@
 
 **Nguồn:** [instagram-trend-intelligence-spec.md](instagram-trend-intelligence-spec.md)  
 **Phạm vi:** Data engineering và data-serving API; không bao gồm frontend/dashboard UI.  
-**Trạng thái:** Backlog đề xuất. Quyết định chưa chốt được đánh dấu `BLOCKED BY DECISION`.
+**Status:** Four-pipeline/enrichment scope decided; implementation readiness is blocked on TikTok provider validation, enrichment caps/cost, credentials and the Supabase Analytics Bucket/Trino spike.
 
 ## Kiến trúc nền
 
 - Airflow điều phối batch; mỗi source/mode/market có run độc lập.
-- MinIO lưu Bronze raw payload bất biến; Iceberg là định dạng bảng chuẩn cho Silver/Gold; Trino xử lý và truy vấn lakehouse.
+- Supabase Storage S3-compatible File bucket lưu Bronze raw; Supabase Analytics Bucket là target cho Iceberg Silver/Gold và Iceberg REST Catalog; Trino xử lý/truy vấn. Analytics Buckets đang alpha nên phải qua POC tích hợp Trino trước khi bật Silver/Gold live.
 - PostgreSQL lưu control-plane metadata. Gold là nguồn chuẩn lịch sử; PostgreSQL serving projection chỉ dùng nếu được duyệt và phải tái tạo được từ Gold.
 - Timestamp dữ liệu lưu UTC; lịch chạy dùng timezone cấu hình. Mỗi record giữ provenance, source type và market scope.
 - Không gắn nhãn `VN` cho search/locale nếu nguồn không xác nhận geo-scope; dùng `VN_DISCOVERY` khi phù hợp.
 
-## Quyết định cần chốt
+### Quyết định đã chốt — Instagram Apify sources
 
-| ID | Quyết định | Ticket bị ảnh hưởng |
+- **Production Global:** `yugenox/instagram-trends-scraper`.
+- **Production VN discovery:** `apify/instagram-search-scraper`, chạy trên danh sách seed hashtag/từ khóa được version hóa; gắn `market=VN_DISCOVERY` và `source_type=seed_search`/`hashtag_search`.
+- **POC đối chiếu:** chạy `dami_studio/instagram-trends-scraper` song song với Yugenox trong thời gian pilot có giới hạn. So sánh coverage, rank overlap, schema/null rate, success rate, latency và cost; sau đó chọn một Actor Trends duy nhất cho production. Không gộp hai Actor thành coverage/rank kép vì cả hai đọc cùng board.
+- **Tùy chọn, không mặc định:** `agentx/instagram-trending-scraper` chỉ thêm khi cần phân tích Explore/Reels riêng và đã chấp nhận chi phí theo lần chạy + từng kết quả cùng việc Actor tự lưu media. `country=Vietnam` chỉ biểu thị locale, không xác minh geo-scope; lưu là `VN_DISCOVERY`.
+- Xác minh trang giá/schema hiện hành và áp `maxItems`/`max_results`, concurrency, spend cap trước khi bật lịch production.
+
+### Quyết định đã chốt — Object storage
+
+- **Bronze:** dùng Supabase Storage S3 endpoint với bucket riêng `sti-bronze`, thay MinIO. Chỉ dùng các thao tác S3 đã được Supabase hỗ trợ; ghi checksum do pipeline tự tính vào manifest.
+- **Silver/Gold:** target là Supabase Analytics Bucket (Iceberg REST Catalog + object storage Parquet), thay MinIO cho lakehouse files. Tính năng đang alpha; phải kiểm chứng Trino read/write, commit/metadata và credential flow trước khi coi là usable. Nếu không tương thích, dừng ở Bronze và mở quyết định thay thế cho Iceberg store/catalog; không âm thầm đổi Trino hay bảng.
+- **Control plane:** PostgreSQL lưu source/config/run/error; không chứa raw payload làm nguồn lịch sử.
+- Secrets Supabase S3/service keys chỉ ở secret store, không ghi vào PostgreSQL config, manifest, XCom hoặc logs. Kiểm tra quyền rộng của S3 access key và giữ key server-side.
+
+## Four-pipeline scope and remaining decisions
+
+| ID | Decision | Status |
 |---|---|---|
-| DEC-01 | Dataset scope của MVP: trend observations, sampled posts/metrics, creators, hashtags, sounds; cadence và score inputs. | Silver schema, scoring, enrichment, chi phí |
-| DEC-02 | Provider/mode được chấp thuận cho từng luồng; xác nhận geo-scope, schema và giới hạn. | Adapters, market labels, fixtures, collection coverage |
-| DEC-03 | Guardrails trước live collection: budget/maxItems/concurrency/retry và retention/deletion. | Ingestion production, data governance |
-| DEC-04 | API query Gold qua Trino hay có PostgreSQL serving projection? | Phase 4 serving; không chặn Phase 0 ingestion |
-| DEC-05 | Alert channel, AI budget, seed maintenance và score/lifecycle thresholds. | Các ticket AI, discovery, scoring và alerts tương ứng; không phải một blocker chung |
+| DEC-01 | Four logical flows: Instagram/TikTok x Global/Vietnam; bounded enrichment is required for the analyst data flow. | Scope decided |
+| DEC-02 | Instagram sources: Yugenox Global, Dami paired comparison, Apify Search `VN_DISCOVERY`. TikTok modes/providers are not selected. | IG selected; TikTok feasibility gate |
+| DEC-03 | Daily 15:00 ICT, four independent pipeline runs, raw Bronze TTL 7 days; suggested caps are in the spec. | Schedule/TTL decided; validate provider caps and spend before live |
+| DEC-04 | Query Gold through Trino or a rebuildable PostgreSQL projection. | Phase 4 |
+| DEC-05 | AI provider/budget, alert channel, thresholds. | Needed before enabling those features |
 
-`DEC-01` và `DEC-02` cần được chốt để hoàn tất schema/provider-specific ingestion. Có thể làm song song contract trung lập nguồn và control plane. Không bật live collection trước khi `DEC-02` và guardrails tối thiểu của `DEC-03` được duyệt. `DEC-04` để đến Phase 4. Alert channel chỉ cần trước khi bật alerts; score thresholds được version hóa ở ticket scoring/lifecycle.
+The four-pipeline scope and bounded enrichment are the intended POC. Before live, configure service credentials in a secret store, verify all provider modes and Supabase connections, set total spend limits, and run bounded smoke runs. There is no manual deletion approver or app authentication in this POC. Supabase Analytics Bucket/Trino compatibility must pass STI-104A before Silver/Gold writes.
 
-## Phase 0 — Discovery và quyết định triển khai (P0)
+## Phase 0 - Discovery and implementation decisions (P0)
 
-Phase 0 là một **decision spike**, không phải giai đoạn xây pipeline. Mục tiêu là tạo ba artifact có người chịu trách nhiệm duyệt: (1) dataset scope matrix, (2) source feasibility matrix, (3) pilot operating guardrails. Spec hiện ghi phạm vi sản phẩm rộng hơn kiến trúc trend-only ở trao đổi trước; Phase 0 phải làm rõ MVP bao gồm phần nào, không tự suy diễn.
+Phase 0 closes provider feasibility and dataset contracts for the four logical pipelines, then records the enrichment dataset matrix and operational guardrails. TikTok provider choices are still open; do not claim those pipelines are operational until their modes, geo-scope, schema and costs are verified.
 
-**Đề xuất mặc định để owner xem xét (chưa phải quyết định):** giữ mục tiêu bốn luồng Instagram/TikTok × VN/Global, nhưng MVP chỉ lưu trend observations và metadata mà nguồn trả trực tiếp; hoãn kho post/creator/sound đầy đủ, enrichment sâu và AI. Một luồng chỉ được tính vào coverage sau khi provider/mode xác minh được. Khi đầu vào popularity/growth không có, trả score/component là unavailable thay vì tạo giá trị giả.
+### STI-001 - Confirm dataset scope and grain
 
-### STI-001 — Chốt dataset scope và grain của MVP
+**Goal:** Define the data contract for all four pipelines and bounded enrichment. **Dependency:** None.
 
-**Mục tiêu:** Biến phạm vi sản phẩm trong spec thành danh sách dữ liệu có thể triển khai. **Phụ thuộc:** Không. **Owner quyết định:** Product/data owner.
+- [x] Include trend observations from Instagram/TikTok Global and Vietnam flows; preserve `VN_DISCOVERY` where geographic scope is not proven.
+- [x] Include bounded public post/video evidence and supported metrics/creator/hashtag/sound relationships as enrichment inputs.
+- [ ] Define grain, timestamp/window, stable identity/dedup keys, cadence, missing-value semantics and derived-data retention.
+- [ ] Ensure scores only use available inputs; growth/lifecycle are unavailable until comparable history exists.
+- [x] Keep AI Analyst separate from enrichment; default switch remains off pending provider/budget.
 
-- [ ] Với trend observations, posts/sample evidence, metrics snapshots, creators, hashtags và sounds, ghi `include / sample / defer`.
-- [ ] Dataset được chọn có grain, observation timestamp/window, identity/dedup key, cadence và missing-value semantics.
-- [ ] Ghi rõ score nào cần dataset nào; không để score phụ thuộc vào dữ liệu bị defer.
-- [ ] Nêu phần khác nhau giữa scope sản phẩm trong spec (VN + Global, nhiều loại intelligence) và phạm vi MVP đã được duyệt.
+**Artifact:** Dataset matrix and [logical table definitions](data-model-tables.md).
 
-**Artifact:** `MVP data scope matrix` được owner duyệt.  
-**Xác minh:** Spec, data contract và backlog không mâu thuẫn; mọi metric/score MVP có đủ input được duyệt.
+### STI-002 - Validate providers for four pipelines
 
-### STI-002 — Lập source feasibility matrix cho bốn luồng
+**Goal:** Validate provider mode, input/output schema, scope and billing for each platform/market pipeline. **Dependency:** STI-001.
 
-**Mục tiêu:** Xác minh mode/provider nào có thể cung cấp từng luồng và nhãn market nào được phép dùng. **Phụ thuộc:** Chạy song song với STI-001 ở bước khảo sát; chốt lựa chọn sau khi scope rõ.
+- [ ] Record source, actor version, mode, geo-scope evidence, fixtures, pagination/truncation, limits and unit cost for all four flows.
+- [x] Keep Instagram Global on Yugenox with Dami as a paired comparison; Instagram VN Search remains `VN_DISCOVERY`.
+- [ ] Select and validate TikTok Global and TikTok Vietnam providers/modes before live runs.
+- [ ] Keep each provider run distinct; do not combine same-board Yugenox/Dami output as unique coverage.
+- [ ] Validate enrichment fields and costs per provider; AgentX remains deferred until media behavior and cost are approved.
 
-- [ ] Mỗi dòng ghi platform, market, source_type/mode, provider/actor version, input/output schema và fixture mẫu.
-- [ ] Ghi bằng chứng về geo-scope, pagination/truncation, giới hạn, cadence khả dụng, error/auth behavior và đơn vị chi phí.
-- [ ] Phân loại mỗi luồng là `supported`, `discovery-only`, hoặc `unsupported/deferred`; chỉ dùng `VN` khi có bằng chứng geo-scope, còn không dùng `VN_DISCOVERY`/nhãn phù hợp.
-- [ ] Nếu một trong bốn luồng chưa có nguồn xác minh được, ghi rõ coverage MVP bị giới hạn; không tuyên bố đủ bốn pipeline live.
+**Artifact:** Four-row provider feasibility matrix and schema fixtures. No live E2E requirement in CI.
 
-**Artifact:** `source feasibility matrix` kèm fixtures/evidence tham chiếu.  
-**Xác minh:** Parser spike đọc fixtures; kiểm tra các field tùy chọn, null, pagination và truncation. Không yêu cầu E2E live test làm điều kiện CI.
+### STI-003 - Configure schedule, enrichment limits and retention
 
-### STI-003 — Chốt pilot guardrails, retention và ownership
+**Goal:** Make bounded four-pipeline runs safe and repeatable. **Dependency:** STI-002.
 
-**Mục tiêu:** Xác định điều kiện an toàn để bật pilot collection. **Phụ thuộc:** STI-002 để ước tính theo provider/mode. **Owner quyết định:** Data/platform owner và data/product owner.
+- [x] Daily schedule at 15:00 `Asia/Ho_Chi_Minh` (`0 15 * * *`), UTC event/run timestamps, catchup disabled.
+- [x] Keep each platform/market pipeline isolated; one source failure does not stop others.
+- [x] Retain raw Bronze for 7 days, then delete automatically; this does not define Silver/Gold or AI retention.
+- [ ] Validate primary row limits and spend caps for every selected provider.
+- [ ] Validate proposed enrichment caps: top 10 trends/pipeline/run, up to 3 content items/trend, max 20 unique creators/run; revise against actor billing/input semantics.
+- [ ] Version seed sets and config; store secrets only in secret store; configure concurrency, retries and abort behavior.
 
-- [ ] Có cadence theo source (hourly là mục tiêu spec, phụ thuộc khả năng/chi phí nguồn), maxItems, concurrency, spend cap và hành vi abort.
-- [ ] Retry policy phân biệt transient errors với auth/input/schema errors; partial run không thay thế last-good snapshot.
-- [ ] Tách retention Bronze raw phục vụ audit/replay khỏi retention captions, URLs, creator metadata hoặc media; có owner duyệt deletion/correction.
-- [ ] Seed owner chỉ bắt buộc nếu dùng seed-based discovery; alert channel chỉ cần trước khi bật alerts; không ép chốt toàn bộ threshold scoring trong Phase 0.
-- [ ] Cấu hình pilot được version hóa, không chứa secrets; chưa có cap/retention approval thì không chạy live collection.
-
-**Artifact:** `pilot operating guardrails` và quyết định retention có owner.  
-**Xác minh:** Có thể dựng secret-free config cho từng source; các giới hạn/retention có thể kiểm tra trước run.
+**Artifact:** Versioned per-pipeline config with collection/enrichment caps, TTL and secret references.
 
 ### STI-004 — Ghi decision log và đóng Phase 0
 
@@ -83,8 +96,8 @@ Phase 0 là một **decision spike**, không phải giai đoạn xây pipeline. 
 
 | Có thể bắt đầu trong lúc Phase 0 | Chờ Phase 0 hoàn tất |
 |---|---|
-| Canonical source/run envelope trung lập provider; PostgreSQL control-plane design/migration; MinIO/Bronze storage skeleton. | Chốt Silver entity tables và scoring inputs theo dataset scope; provider-specific production adapters; bật live collection. |
-| Khảo sát provider docs, thu fixtures và kiểm tra contract ở chế độ bounded/offline. | Gắn market label chắc chắn, tuyên bố đủ bốn luồng hoặc chạy lịch hourly có chi phí thật khi chưa xác minh source/cap. |
+| Canonical source/run envelope trung lập provider; PostgreSQL control-plane design/migration; Supabase Bronze storage skeleton và kiểm chứng S3 API. | Chốt Silver entity tables và scoring inputs theo dataset scope; provider-specific production adapters; bật live collection. |
+| Review docs, fixtures and contracts in bounded/offline mode. | Enable a provider live until mode, geography, schema, limits and price are validated. |
 
 **Rủi ro Phase 0:** Cao — scope MVP mơ hồ làm đổi schema/chi phí; geo-scope bị gắn nhãn quá mức. Trung bình — cố chốt serving API, alert channel và mọi score threshold quá sớm làm chậm ingestion dù không phụ thuộc trực tiếp.
 
@@ -96,17 +109,22 @@ Phase 0 là một **decision spike**, không phải giai đoạn xây pipeline. 
 
 - [ ] Có `run_id`, `source_id`, platform, source_type/mode, market scope, observation window, timestamps và schema version.
 - [ ] Lưu provider/actor version, dataset ID, counts, cost estimate, secret-free config fingerprint và `market_confidence`.
-- [ ] Định nghĩa rõ trạng thái `SUCCESS`, `PARTIAL`, `FAILED`.
+- [ ] Tách `execution_status` (`QUEUED/RUNNING/SUCCESS/PARTIAL/FAILED/CANCELLED`) khỏi `result_state` (`NOT_EVALUATED/HAS_DATA/EMPTY`); completeness/truncation lưu riêng.
+- [ ] Dùng `source_id` FK về `sources` làm lineage identity; mỗi provider/source mode có row riêng, mỗi market/config có version riêng.
 
 **Xác minh:** Contract tests cho record hợp lệ, thiếu field và partial run.
+- [ ] Verify valid combinations: SUCCESS + EMPTY, SUCCESS + HAS_DATA, PARTIAL + HAS_DATA, FAILED + NOT_EVALUATED, and truncated data with completeness metadata.
 
 ### STI-102 — Control-plane metadata và migrations
 
 **Mục tiêu:** Lưu source/config/run/errors trong PostgreSQL. **Phụ thuộc:** STI-101.
 
-- [ ] Có cấu trúc tương đương `sources`, `source_configs`, `collection_runs`, `collection_errors`.
+- [ ] Có `sources`, versioned `source_configs` per `(source_id, market_scope, config_version)`, `collection_runs`, `collection_errors`, `object_manifests`, `seed_sets` và `seed_terms`.
+- [ ] `enrichment_enabled` và `enrichment_limits` thuộc config version theo từng source/market; mọi run giữ `source_config_id` và fingerprint. Không dùng một global flag làm config chính.
+- [ ] Config rows referenced by completed runs are immutable; changing enrichment behavior creates a new `config_version`.
 - [ ] Secret chỉ tham chiếu secret store; không lưu token trong DB/log.
 - [ ] Có migration và repository thao tác được run/error.
+- [ ] Run status lưu riêng execution/result/completeness; successful-empty không bị phân loại là failure.
 
 **Xác minh:** Migration tạo schema sạch; test ghi/đọc record.
 
@@ -115,6 +133,7 @@ Phase 0 là một **decision spike**, không phải giai đoạn xây pipeline. 
 **Mục tiêu:** Cô lập schema riêng của provider sau adapter. **Phụ thuộc:** STI-002, STI-101.
 
 - [ ] Adapter xác thực input/output theo provider version và trả canonical records.
+- [ ] Triển khai adapter Instagram cho Yugenox (production), Apify Instagram Search (`VN_DISCOVERY`) và Dami Studio (POC-only/configurable); AgentX giữ deferred cho đến khi được duyệt riêng.
 - [ ] Chuẩn hóa pagination, truncation, rate-limit, auth và transient errors.
 - [ ] Fixture tests cover output hợp lệ, nullable fields và schema drift.
 
@@ -124,22 +143,39 @@ Phase 0 là một **decision spike**, không phải giai đoạn xây pipeline. 
 
 **Mục tiêu:** Lưu raw để audit và replay. **Phụ thuộc:** STI-101, STI-103.
 
-- [ ] Ghi append-only JSON/JSONL lên MinIO theo source/market/date/hour/run.
+- [ ] Ghi append-only JSON/JSONL lên Supabase Storage S3 endpoint bucket `sti-bronze` theo source/market/date/run (POC daily, không partition theo hour).
+- [ ] Kiểm chứng S3 endpoint bằng đúng client Airflow: put, list, get, delete policy và multipart nếu payload cần; không phụ thuộc API/headers chưa hỗ trợ.
+- [ ] Tính checksum ở pipeline và lưu trong manifest; không dựa vào Content-MD5/S3 versioning semantics nếu chưa xác minh.
+- [ ] Automatically delete Bronze objects older than 7 days; make cleanup idempotent and record deleted/failed counts.
 - [ ] Manifest lưu object key, checksum, item count, provider dataset ID, schema version và status.
 - [ ] Giữ lại output partial/malformed có đánh dấu; không âm thầm bỏ raw.
 
 **Xác minh:** Đọc lại object theo manifest; checksum/count khớp.
 
-### STI-105 — Hourly collection orchestration
+### STI-104A — Supabase Analytics Bucket và Trino compatibility spike
 
-**Mục tiêu:** Chạy bốn pipeline độc lập theo cadence mục tiêu. **Phụ thuộc:** STI-102–104.
+**Mục tiêu:** Xác minh Supabase Analytics Bucket có thể thay MinIO cho Iceberg Silver/Gold với đúng Trino/catalog configuration của dự án. **Phụ thuộc:** STI-101, quyền truy cập Analytics Buckets.
 
-- [ ] DAG chạy độc lập theo source/mode/market; lỗi một nguồn không chặn nguồn khác.
-- [ ] Chặn overlap trùng source/config/window; giới hạn concurrency và maxItems.
-- [ ] Phân biệt empty result, failed, partial và stale; snapshot cả khi không có record mới.
+- [ ] Xác nhận project được cấp quyền Analytics Buckets, giới hạn alpha và thông tin catalog/warehouse.
+- [ ] Tạo Iceberg table; ghi, commit, đọc lại qua Trino; kiểm tra metadata refresh, restart, schema evolution và cleanup theo phiên bản connector/catalog dự kiến.
+- [ ] Xác minh cách cấp credential S3 cho object IO và bearer credential cho Iceberg REST Catalog; secrets chỉ nằm trong secret store.
+- [ ] Nếu spike fail hoặc feature không khả dụng, đánh dấu Iceberg storage/catalog `blocked` và đề xuất phương án S3-compatible khác; Supabase Bronze vẫn độc lập.
 
-**Xác minh:** DAG test với provider mock cho success, empty, partial và lỗi cô lập.
+**Xác minh:** Một fixture Iceberg Parquet được tạo/cập nhật qua ingestion và query được từ Trino; ghi version, cấu hình đã sanitize, kết quả và giới hạn.
 
+### STI-105 - Four-pipeline daily collection orchestration
+
+**Goal:** Run four independent platform/market pipelines daily at 15:00 `Asia/Ho_Chi_Minh`, with Dami as an additional Instagram Global comparison run. **Dependency:** STI-102 through STI-104.
+
+- [ ] DAG runs independently per source/mode; one source failure does not stop the others.
+- [ ] Timezone-aware daily schedule at 15:00; automatic catchup/backfill is disabled.
+- [ ] Apply validated primary row and spend limits per provider; Yugenox/Dami use paired windows. Enrichment runs after collection with approved per-pipeline sample caps.
+- [ ] Compare Yugenox/Dami after seven paired daily runs: completeness/schema, rank overlap, null rate, reliability, latency and cost; keep Yugenox on a tie.
+- [ ] Store configured timezone, `scheduled_at` UTC and observation window for each snapshot.
+- [ ] Prevent overlap for the same source/config/window; enforce concurrency and item caps.
+- [ ] Distinguish empty, failed, partial and stale results; a partial run does not replace the last good snapshot.
+
+**Verification:** Exercise success, empty, partial and isolated source failure with provider mocks.
 ### STI-106 — Retry, budget guard và observability
 
 **Mục tiêu:** Vận hành pipeline có thể chẩn đoán và kiểm soát chi phí. **Phụ thuộc:** STI-105, DEC-03.
@@ -198,7 +234,7 @@ Phase 0 là một **decision spike**, không phải giai đoạn xây pipeline. 
 
 **Xác minh:** Fixture tiếng Việt/Anh/slang cho normalization và mapping.
 
-### STI-205 — Gold hourly trend snapshots
+### STI-205 — Gold trend snapshots
 
 **Mục tiêu:** Tạo mart có grain so sánh rõ. **Phụ thuộc:** STI-202–204.
 
@@ -236,17 +272,21 @@ Phase 0 là một **decision spike**, không phải giai đoạn xây pipeline. 
 
 ## Phase 3 — Enrichment và intelligence data (P1)
 
-> Các ticket dưới đây phụ thuộc DEC-01. Nếu MVP trend-only, chuyển phase này ra sau MVP.
+> Bounded enrichment is required for the full analyst data flow and must be completed before analyst acceptance. AI Analyst is a separate optional batch stage.
 
 ### STI-301 — Sampled public posts và metrics snapshots
 
 **Mục tiêu:** Bổ sung content evidence có giới hạn. **Phụ thuộc:** STI-001/002/103/104/202.
 
 - [ ] Sample size và cadence cấu hình riêng; không scrape toàn bộ post mặc định.
+- [ ] `content_items` lưu identity theo platform + external ID; source/market/run/seed lineage lưu trong `content_sightings` và evidence bridges.
 - [ ] Tách post identity khỏi metrics snapshot; metrics có `captured_at`, thiếu metric là NULL.
 - [ ] Lưu source/provenance/scope; không thu thập private content hoặc credentials cá nhân.
+- [ ] Deduplicate content identity giữa sources/seeds mà vẫn giữ riêng từng sighting và attribution.
 
 **Xác minh:** Fixture qua Bronze/Silver; nhiều lần capture tạo nhiều snapshots.
+- [ ] Same external content ID found through multiple sources/seeds creates one `content_items` identity and separate `content_sightings` rows.
+- [ ] When neither stable external ID nor verified canonical URL exists, only deduplicate within a run; never use rank as a cross-run ID.
 
 ### STI-302 — Creator, hashtag và sound datasets
 
@@ -307,6 +347,7 @@ Phase 0 là một **decision spike**, không phải giai đoạn xây pipeline. 
 **Mục tiêu:** Chốt response schema, query path và latency needs. **Phụ thuộc:** STI-205, DEC-04.
 
 - [ ] Contract filters theo platform/market/source_type/time và trả freshness, provenance, confidence, observation window.
+- [ ] Serve normalized detail/evidence from Silver and summaries/rankings from Gold; do not serve raw Bronze payloads by default.
 - [ ] Chọn Gold qua Trino hoặc projection PostgreSQL có watermark, idempotent sync và rebuild procedure.
 - [ ] Không trả raw payload/secrets mặc định; platform-specific metrics giữ rõ đơn vị.
 
