@@ -89,19 +89,19 @@
         <mxCell id="sources" value="sources&#10;Provider/source mode registry&#10;PK source_id | platform, provider, mode&#10;Yugenox and Dami remain separate" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
           <mxGeometry x="50" y="165" width="320" height="125" as="geometry" />
         </mxCell>
-        <mxCell id="configs" value="source_configs&#10;Immutable version per source_id + market_scope&#10;Includes enrichment_enabled + limits&#10;Run captures config_id + fingerprint" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
+        <mxCell id="configs" value="source_configs (immutable)&#10;active_source_configs pointer&#10;Version per source_id + market_scope&#10;Provider options, actor version, enrichment limits&#10;Run captures config_id + fingerprint" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
           <mxGeometry x="50" y="315" width="320" height="145" as="geometry" />
         </mxCell>
         <mxCell id="seeds" value="seed_sets / seed_terms&#10;Immutable query-set versions&#10;Instagram Search attribution&#10;FK seed_set_id" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
           <mxGeometry x="50" y="485" width="320" height="125" as="geometry" />
         </mxCell>
-        <mxCell id="runs" value="collection_runs&#10;execution_status separate from result_state&#10;completeness_state + is_truncated&#10;source_config_id + parent_run_id" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
+        <mxCell id="runs" value="collection_runs&#10;logical_run_key + attempt_no (idempotent retry)&#10;execution_status separate from result_state&#10;completeness_state + is_truncated&#10;source_config_id + parent_run_id" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
           <mxGeometry x="50" y="635" width="320" height="165" as="geometry" />
         </mxCell>
         <mxCell id="errors" value="collection_errors&#10;One row per failed stage/attempt&#10;FK run_id | redacted details" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
           <mxGeometry x="50" y="825" width="320" height="110" as="geometry" />
         </mxCell>
-        <mxCell id="manifests" value="object_manifests&#10;Object key, checksum, counts, schema&#10;expires_at / deleted_at&#10;FK run_id" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
+        <mxCell id="manifests" value="object_manifests (PostgreSQL lifecycle index)&#10;Object key, checksum, counts, schema&#10;expires_at / deleted_at / cleanup attempts&#10;FK run_id; retained after raw expiry" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="1">
           <mxGeometry x="50" y="960" width="320" height="145" as="geometry" />
         </mxCell>
         <mxCell id="raw" value="Raw JSON / JSONL&#10;Provider response per source/mode/market/run&#10;Append-only, including partial payloads&#10;Pointer referenced by manifest" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
