@@ -1,6 +1,6 @@
 # Social Trend Intelligence - Data Model Tables
 
-This is the logical schema for Instagram/TikTok x Global/Vietnam and bounded enrichment. It is not an implemented schema or migration. Provider-specific fields, stable IDs, and caps must be verified against fixtures before live use.
+This document defines the logical schema for Instagram/TikTok x Global/Vietnam and bounded enrichment. The PostgreSQL Phase 1 control-plane tables are implemented by [the Supabase migration](../supabase/migrations/20261208000100_phase1_control_plane.sql); Silver/Gold definitions remain logical. Provider-specific fields, stable IDs, and caps must be verified against fixtures before live use.
 **Diagram:** [Open the Draw.io data model](../architecture/data-model.drawio).
 
 ## Storage boundaries
@@ -19,27 +19,29 @@ The Analytics Bucket + Trino integration remains gated by ticket STI-104A. Postg
 
 ### `sources`
 
-Grain: one provider integration and source mode. Columns: `source_id UUID PK`, `platform TEXT`, `provider TEXT`, `source_name TEXT`, `source_type TEXT`, `mode TEXT`, `actor_id TEXT NULL`, `actor_version TEXT NULL`, `is_enabled BOOLEAN`, `created_at TIMESTAMPTZ`, `updated_at TIMESTAMPTZ`. Unique `(provider, source_name, mode)`. Yugenox and Dami are separate sources.
+Grain: one provider integration and source mode. Stored in schema `sti_control`. Columns: `source_id UUID PK`, `platform TEXT`, `provider TEXT`, `source_name TEXT`, `source_type TEXT`, `mode TEXT`, `actor_id TEXT NULL`, `is_enabled BOOLEAN`, `created_at TIMESTAMPTZ`, `updated_at TIMESTAMPTZ`. Unique `(provider, source_name, mode)`. Yugenox and Dami are separate sources. Actor versions belong to the immutable config/run snapshot, not source identity. New sources default disabled.
 
 ### `source_configs`
 
-Grain: one immutable config version per source and market. Columns: `source_config_id UUID PK`, `source_id UUID FK`, `config_version INT`, `market_scope TEXT`, `schedule_cron TEXT`, `schedule_timezone TEXT`, `primary_item_limit INT NULL`, `enrichment_enabled BOOLEAN`, `enrichment_limits JSONB`, `seed_set_id UUID NULL`, `config_fingerprint TEXT`, `valid_from TIMESTAMPTZ`, `valid_to TIMESTAMPTZ NULL`, `created_at TIMESTAMPTZ`. Unique `(source_id, market_scope, config_version)`. The flag is per source/market. A setting change creates a new row/version; never mutate a config referenced by a run. Every run records `source_config_id` and fingerprint. Store secret references only, never token values.
+Grain: one immutable config version per source and market. Columns: `source_config_id UUID PK`, `source_id UUID FK`, `config_version INT`, `market_scope TEXT`, `actor_version TEXT NULL`, `schedule_cron TEXT`, `schedule_timezone TEXT`, `primary_item_limit INT NULL`, `provider_options JSONB`, `enrichment_enabled BOOLEAN`, `enrichment_limits JSONB`, `seed_set_id UUID NULL`, `config_fingerprint TEXT`, `created_at TIMESTAMPTZ`. Unique `(source_id, market_scope, config_version)`. Active configuration is selected through the mutable `active_source_configs` pointer; config rows cannot be updated/deleted. The flag is per source/market. Every run records the exact config ID and fingerprint. Fingerprints are computed over canonical non-secret config, including seed version, provider options and actor version. Provider options must not contain credentials; secrets remain in the server-side secret store.
+
+`active_source_configs`: one current pointer per `(source_id, market_scope)`, with `source_config_id` and `activated_at`. It references a config with the same source and market. Updating this pointer activates a new immutable version; prior runs retain their config FK.
 
 ### `seed_sets` and `seed_terms`
 
-`seed_sets`: one immutable named version. Columns `seed_set_id UUID PK`, `name TEXT`, `version INT`, `is_active BOOLEAN`, `created_at TIMESTAMPTZ`; unique `(name, version)`.
+`seed_sets`: one immutable named version scoped to a platform and market. Columns `seed_set_id UUID PK`, `platform`, `market_scope`, `name`, `version INT`, `created_at TIMESTAMPTZ`; unique `(platform, market_scope, name, version)`. Active selection comes from `source_configs.seed_set_id`, not a mutable `is_active` flag.
 
-`seed_terms`: one query term within a set. Columns `seed_term_id UUID PK`, `seed_set_id UUID FK`, `term TEXT`, `normalized_term TEXT`, `language TEXT`, `category TEXT`, `is_active BOOLEAN`; unique `(seed_set_id, normalized_term, language)`. A used seed version is never edited; create a new version.
+`seed_terms`: one query term within a set. Columns `seed_term_id UUID PK`, `seed_set_id UUID FK`, `term TEXT`, `normalized_term TEXT`, `language TEXT` (defaults to `und` when unknown), `category TEXT NULL`; unique `(seed_set_id, normalized_term, language)`. Once referenced by a source config, terms cannot be inserted, updated or deleted; create a new seed-set version instead. Source config insertion verifies that seed platform and market match the source config. Normalization rules are enforced by the application and must be versioned/documented.
 
 ### `collection_runs`
 
-Grain: one primary collection, enrichment child, or AI batch. Columns: `run_id UUID PK`, `parent_run_id UUID NULL FK collection_runs`, `source_config_id UUID FK`, `run_kind TEXT` (`COLLECTION`, `ENRICHMENT`, `AI_ANALYST`), `scheduled_at TIMESTAMPTZ`, `started_at TIMESTAMPTZ NULL`, `finished_at TIMESTAMPTZ NULL`, `window_start TIMESTAMPTZ NULL`, `window_end TIMESTAMPTZ NULL`, `execution_status TEXT` (`QUEUED`, `RUNNING`, `SUCCESS`, `PARTIAL`, `FAILED`, `CANCELLED`), `result_state TEXT` (`NOT_EVALUATED`, `HAS_DATA`, `EMPTY`), `completeness_state TEXT` (`UNKNOWN`, `COMPLETE`, `PARTIAL`), `is_truncated BOOLEAN`, `provider_run_id TEXT NULL`, `dataset_id TEXT NULL`, `config_fingerprint TEXT`, `items_fetched BIGINT NULL`, `items_written BIGINT NULL`, `cost_estimate NUMERIC(12,6) NULL`, `cost_actual NUMERIC(12,6) NULL`, `currency CHAR(3) NULL`, `schema_version TEXT NULL`. Index `(source_config_id, scheduled_at DESC)` and `(parent_run_id)`. `execution_status` describes execution, `result_state` describes whether records were returned, and completeness/truncation describe coverage. A successful zero-row run has `EMPTY`; a failed run normally has `NOT_EVALUATED`; a partial run may have `HAS_DATA` and `PARTIAL` completeness.
+Grain: one collection or enrichment attempt. Columns include `run_id`, `logical_run_key`, `attempt_no`, `parent_run_id`, `source_config_id`, `run_kind` (`COLLECTION`, `ENRICHMENT`), schedule/window timestamps, separated execution/result/completeness/truncation states, provider/dataset IDs, config fingerprint, counts, cost/currency and schema version. A stable `logical_run_key` is reused for retries; `(logical_run_key, attempt_no)` is unique and only one attempt may be queued/running. `scheduled_at` means the Airflow logical schedule time, stored as `TIMESTAMPTZ`; `started_at`/`finished_at` are actual execution times. An enrichment child uses the same exact source config as its collection parent. `execution_status` describes pipeline execution; `result_state` describes returned records; completeness/truncation describe coverage. `SUCCESS + EMPTY` is valid, `PARTIAL` requires data and partial completeness, and failed/cancelled runs have `NOT_EVALUATED`. AI Analyst runs are deferred to a separate run/config contract.
 
 ### `collection_errors` and `object_manifests`
 
-`collection_errors`: one row per stage error/attempt. Columns `error_id UUID PK`, `run_id UUID FK`, `stage TEXT`, `error_code TEXT`, `message_redacted TEXT`, `attempt INT`, `is_retryable BOOLEAN`, `occurred_at TIMESTAMPTZ`. Redact secrets and sensitive payloads.
+`collection_errors`: one row per stage error/attempt. Columns `error_id UUID PK`, `run_id UUID FK`, `stage TEXT`, `error_code TEXT`, `message_redacted TEXT`, `stage_attempt_no INT`, `is_retryable BOOLEAN`, `occurred_at TIMESTAMPTZ`. `stage_attempt_no` is scoped to the stage; it is distinct from the run-level `attempt_no`. Redact secrets and sensitive payloads.
 
-`object_manifests`: one row per Bronze object. Columns `manifest_id UUID PK`, `run_id UUID FK`, `object_key TEXT UNIQUE`, `format TEXT`, `schema_version TEXT`, `checksum_sha256 TEXT`, `byte_size BIGINT`, `item_count BIGINT`, `stored_at TIMESTAMPTZ`, `expires_at TIMESTAMPTZ`, `deleted_at TIMESTAMPTZ NULL`, `delete_error TEXT NULL`. Supports replay and auditable 7-day cleanup without copying raw data into PostgreSQL.
+`object_manifests`: one PostgreSQL operational record per Bronze object (the bucket is fixed to `sti-bronze`, so `object_key` is unique). Columns `manifest_id UUID PK`, `run_id UUID FK`, `format`, `schema_version`, `checksum_sha256`, `byte_size`, `item_count`, `stored_at`, `expires_at`, `deleted_at NULL`, `delete_error NULL`, `cleanup_attempt_count`. PostgreSQL is the cleanup/index authority; any Bronze sidecar is portable metadata, not a second lifecycle authority. Manifest rows remain after object deletion, so they prove lineage but do not guarantee replay.
 
 ## 2. Silver Iceberg tables - source facts
 
@@ -114,4 +116,4 @@ Lineage path: Gold snapshot/insight -> Silver evidence/sighting -> Bronze object
 - TikTok provider modes, exact output fields and geo-scope are not selected. Keep unsupported values nullable/deferred until fixtures are reviewed.
 - `market_confidence` has no defined scale yet. Do not invent one.
 - Supabase Analytics Bucket + Trino compatibility must pass STI-104A before Silver/Gold implementation. Phase 4 serving through Trino vs PostgreSQL projection remains undecided.
-- The repository contains documentation only: no migrations, DDL, Airflow DAGs, or application tables are implemented. Convert these logical definitions into migrations/Iceberg DDL after source fixtures and the compatibility spike.
+- The PostgreSQL Phase 1 control-plane DDL exists but has not been applied to Supabase. No application repository, Airflow DAG, or Silver/Gold DDL is implemented. Convert remaining logical definitions into Iceberg DDL after source fixtures and the Analytics Bucket/Trino compatibility spike.

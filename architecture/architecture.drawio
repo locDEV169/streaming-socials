@@ -89,7 +89,7 @@
         <mxCell id="api" value="Data API / consumers&#10;Silver for normalized detail/evidence&#10;Gold for summaries/rankings&#10;Never expose Bronze raw by default" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="1">
           <mxGeometry x="1680" y="260" width="260" height="85" as="geometry" />
         </mxCell>
-        <mxCell id="postgres" value="PostgreSQL - control plane&#10;sources/source_configs / collection_runs/errors&#10;Per-source/market immutable config versions&#10;Never raw or analytical source of truth" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="1">
+        <mxCell id="postgres" value="Supabase PostgreSQL - sti_control schema&#10;sources / versioned configs + active pointer&#10;seed versions / idempotent run attempts&#10;errors / Bronze object manifests&#10;RLS protected; never raw or analytical source of truth" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="1">
           <mxGeometry x="1680" y="365" width="260" height="105" as="geometry" />
         </mxCell>
         <mxCell id="dq" value="Operations / data quality&#10;Freshness · coverage · duplicates · nulls&#10;Schema drift · partial runs · cost · alerts" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="1">

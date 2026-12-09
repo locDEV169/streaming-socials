@@ -111,6 +111,8 @@ Phase 0 closes provider feasibility and dataset contracts for the four logical p
 - [ ] Lưu provider/actor version, dataset ID, counts, cost estimate, secret-free config fingerprint và `market_confidence`.
 - [ ] Tách `execution_status` (`QUEUED/RUNNING/SUCCESS/PARTIAL/FAILED/CANCELLED`) khỏi `result_state` (`NOT_EVALUATED/HAS_DATA/EMPTY`); completeness/truncation lưu riêng.
 - [ ] Dùng `source_id` FK về `sources` làm lineage identity; mỗi provider/source mode có row riêng, mỗi market/config có version riêng.
+- [ ] Dùng `logical_run_key` ổn định qua retry; mỗi lần thử có `attempt_no`, mỗi logical run chỉ có một attempt ở trạng thái queued/running.
+- [ ] Enrichment run là child của collection run và tham chiếu đúng cùng `source_config_id`; AI batch dùng contract riêng ở phase sau.
 
 **Xác minh:** Contract tests cho record hợp lệ, thiếu field và partial run.
 - [ ] Verify valid combinations: SUCCESS + EMPTY, SUCCESS + HAS_DATA, PARTIAL + HAS_DATA, FAILED + NOT_EVALUATED, and truncated data with completeness metadata.
@@ -119,12 +121,18 @@ Phase 0 closes provider feasibility and dataset contracts for the four logical p
 
 **Mục tiêu:** Lưu source/config/run/errors trong PostgreSQL. **Phụ thuộc:** STI-101.
 
+**Hiện trạng:** DDL khởi tạo có tại [Supabase migration](../supabase/migrations/20261208000100_phase1_control_plane.sql), kèm [script chạy bằng psql](../scripts/apply-phase1-migration.ps1), [hướng dẫn kết nối/chạy](../supabase/README.md) và [down script](../supabase/rollback/20261208000100_phase1_control_plane.down.sql). Migration chưa được áp dụng; repository và kết nối Airflow chưa có trong repo.
+
 - [ ] Có `sources`, versioned `source_configs` per `(source_id, market_scope, config_version)`, `collection_runs`, `collection_errors`, `object_manifests`, `seed_sets` và `seed_terms`.
+- [ ] Tables nằm trong schema `sti_control`; operational schema không được expose cho anon/authenticated roles trên Supabase.
 - [ ] `enrichment_enabled` và `enrichment_limits` thuộc config version theo từng source/market; mọi run giữ `source_config_id` và fingerprint. Không dùng một global flag làm config chính.
-- [ ] Config rows referenced by completed runs are immutable; changing enrichment behavior creates a new `config_version`.
+- [ ] Config rows immutable; active version được chọn qua `active_source_configs`. Thay đổi behavior tạo `config_version` mới.
+- [ ] Seed set có platform/market scope; sau khi được config tham chiếu, không thể sửa/thêm/xóa term; tạo version mới.
 - [ ] Secret chỉ tham chiếu secret store; không lưu token trong DB/log.
 - [ ] Có migration và repository thao tác được run/error.
 - [ ] Run status lưu riêng execution/result/completeness; successful-empty không bị phân loại là failure.
+- [ ] FK lịch sử dùng `ON DELETE RESTRICT`; check constraints chặn timestamps/counts/cost không hợp lệ và các state shape sai.
+- [ ] `object_manifests` trong PostgreSQL là operational cleanup/index authority; manifest sidecar (nếu có) không điều khiển lifecycle thứ hai.
 
 **Xác minh:** Migration tạo schema sạch; test ghi/đọc record.
 

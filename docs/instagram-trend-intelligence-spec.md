@@ -111,10 +111,10 @@ Enrichment is a required stage of the full analyst data flow. It is enabled and 
 |---|---|---|
 | Raw object storage (Bronze) | Supabase Storage S3-compatible bucket `sti-bronze` | Selected; verify S3 operations and credentials |
 | Analytics lake (Silver/Gold) | Supabase Analytics Bucket with Iceberg REST Catalog and Parquet; Trino for transforms/queries | Target selected; alpha feature and Trino compatibility are not yet proven |
-| Operational relational database | Supabase PostgreSQL for sources, configs, runs, errors and operational metadata | Selected for control plane; migrations/schema not implemented |
+| Operational relational database | Supabase PostgreSQL for sources, configs, runs, errors and operational metadata | Phase 1 DDL migration added; not yet applied; repository/orchestration remain unimplemented |
 | Serving database/API projection | Optional PostgreSQL projection rebuilt from Iceberg Gold | Not decided; do not make it a competing source of truth |
 
-There is no single database holding every layer: the selected design is Supabase PostgreSQL + Supabase Storage + Supabase Analytics Bucket/Iceberg, with Trino as the query/transform engine. The only confirmed product choice is this documented target; there is no application schema/migration in the repository yet.
+There is no single database holding every layer: the selected design is Supabase PostgreSQL + Supabase Storage + Supabase Analytics Bucket/Iceberg, with Trino as the query/transform engine. The Phase 1 control-plane migration is present in the repository but has not been applied to a Supabase project; the remaining target integrations still require their stated compatibility checks.
 
 ### Logical data model
 
@@ -124,7 +124,7 @@ Kiến trúc đã chốt dùng Supabase thay MinIO: Supabase Storage S3-compatib
 
 The detailed logical schema, table grain, keys, fields, relationships, storage ownership and open decisions are maintained in [data-model-tables.md](data-model-tables.md). In summary:
 
-- PostgreSQL control plane: `sources`, `source_configs`, versioned `seed_sets`/`seed_terms`, `collection_runs`, `collection_errors`, and `object_manifests`.
+- PostgreSQL control plane: `sources`, immutable versioned `source_configs` with an `active_source_configs` pointer, versioned `seed_sets`/`seed_terms`, idempotent `collection_runs`, `collection_errors`, and `object_manifests`. Initial DDL is in [the Phase 1 Supabase migration](../supabase/migrations/20261208000100_phase1_control_plane.sql); repositories and orchestration are not implemented yet.
 - Bronze: the only layer that stores unmodified provider payloads (raw JSON/JSONL) in Supabase Storage; PostgreSQL manifests point to those objects.
 - Silver: normalized `trend_observations`, content identity plus `content_sightings`, metric snapshots, creators, hashtags/sounds and evidence bridges. This layer holds queryable normalized detail/evidence for consumers.
 - Gold: canonical trend entities/aliases/members, `trend_snapshots`, `trend_relationships`, opportunity candidates, and `ai_insights` when enabled. This layer holds derived rankings, scores and summary products for consumers.
