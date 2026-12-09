@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" agent="Antigravity" version="32.5.5">
+<diagram id="social-pipeline-v1" name="Social Trend Intelligence Pipeline">
+  <mxGraphModel grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0">
+    <root>
+      <mxCell id="0"/>
+      <mxCell id="1" value="Original" parent="0"/>
+      <mxCell id="bg" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FAFBFC;strokeColor=#CFD8DC;strokeWidth=1;" vertex="1" parent="1">
+        <mxGeometry x="0" y="0" width="2720" height="1420" as="geometry"/>
+      </mxCell>
+      <mxCell id="title" value="&lt;font style='font-size:22px'&gt;&lt;b&gt;Social Trend Intelligence (STI) — 4-Pipeline Collection → PostgreSQL Control Plane → Bronze S3 → Medallion → BI&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:12px' color='#546E7A'&gt;Instagram/TikTok × Global/Vietnam · Daily 15:00 Asia/Ho_Chi_Minh · Control Plane: sti_control (PostgreSQL) · Bronze: Supabase Storage S3 (TTL 7d) · Silver/Gold: Iceberg + Trino (Phase 2)&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;align=left;verticalAlign=middle;fontColor=#263238;fontSize=14;spacingLeft=4;" vertex="1" parent="1">
+        <mxGeometry x="30" y="8" width="2220" height="70" as="geometry"/>
+      </mxCell>
+      <mxCell id="badge" value="&lt;b&gt;PHASE 1 IN PROGRESS&lt;/b&gt;&lt;br&gt;09/12/2026 · Asia/Ho_Chi_Minh" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#2E7D32;strokeWidth=2;dashed=0;align=center;verticalAlign=middle;fontColor=#2E7D32;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="2460" y="14" width="230" height="56" as="geometry"/>
+      </mxCell>
+
+      <!-- Columns -->
+      <mxCell id="col_src" value="&lt;b&gt;1. Nguồn thu thập (Sources)&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#1565C0;strokeWidth=1.5;verticalAlign=top;fontStyle=1;align=left;spacingLeft=8;spacingTop=4;fontSize=12;fontColor=#232F3E;" vertex="1" parent="1">
+        <mxGeometry x="30" y="90" width="460" height="920" as="geometry"/>
+      </mxCell>
+      <mxCell id="col_orch" value="&lt;b&gt;2. Orchestrator &amp; Control Plane&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#7B1FA2;strokeWidth=1.5;verticalAlign=top;fontStyle=1;align=left;spacingLeft=8;spacingTop=4;fontSize=12;fontColor=#232F3E;" vertex="1" parent="1">
+        <mxGeometry x="530" y="90" width="360" height="920" as="geometry"/>
+      </mxCell>
+      <mxCell id="col_adp" value="&lt;b&gt;3. Provider Adapters &amp; Contracts&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#E0F7FA;strokeColor=#00838F;strokeWidth=1.5;verticalAlign=top;fontStyle=1;align=left;spacingLeft=8;spacingTop=4;fontSize=12;fontColor=#232F3E;" vertex="1" parent="1">
+        <mxGeometry x="930" y="90" width="420" height="620" as="geometry"/>
+      </mxCell>
+      <mxCell id="col_brz" value="&lt;b&gt;4. Bronze (Raw S3 + Manifest)&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#E65100;strokeWidth=1.5;verticalAlign=top;fontStyle=1;align=left;spacingLeft=8;spacingTop=4;fontSize=12;fontColor=#232F3E;" vertex="1" parent="1">
+        <mxGeometry x="1390" y="90" width="340" height="620" as="geometry"/>
+      </mxCell>
+      <mxCell id="col_slv" value="&lt;b&gt;5. Silver (Iceberg / Trino - Phase 2)&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#ECEFF1;strokeColor=#455A64;strokeWidth=1.5;verticalAlign=top;fontStyle=1;align=left;spacingLeft=8;spacingTop=4;fontSize=12;fontColor=#232F3E;" vertex="1" parent="1">
+        <mxGeometry x="1770" y="90" width="420" height="620" as="geometry"/>
+      </mxCell>
+      <mxCell id="col_gld" value="&lt;b&gt;6. Gold (Serving - Phase 2)&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#FFF8E1;strokeColor=#F9A825;strokeWidth=1.5;verticalAlign=top;fontStyle=1;align=left;spacingLeft=8;spacingTop=4;fontSize=12;fontColor=#232F3E;" vertex="1" parent="1">
+        <mxGeometry x="2230" y="90" width="460" height="360" as="geometry"/>
+      </mxCell>
+      <mxCell id="col_bi" value="&lt;b&gt;7. BI / Observability&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#2E7D32;strokeWidth=1.5;verticalAlign=top;fontStyle=1;align=left;spacingLeft=8;spacingTop=4;fontSize=12;fontColor=#232F3E;" vertex="1" parent="1">
+        <mxGeometry x="2230" y="470" width="460" height="240" as="geometry"/>
+      </mxCell>
+
+      <!-- Sources -->
+      <mxCell id="src_ig_gl" value="&lt;b&gt;Instagram Global (Production)&lt;/b&gt;&lt;br&gt;Apify: &lt;font face='Courier New'&gt;yugenox/instagram-trends-scraper&lt;/font&gt;&lt;br&gt;• Mode: &lt;b&gt;PRIMARY&lt;/b&gt; · Market: &lt;b&gt;GLOBAL&lt;/b&gt;&lt;br&gt;• Daily 15:00 Asia/Ho_Chi_Minh" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;strokeColor=#1565C0;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="46" y="134" width="428" height="120" as="geometry"/>
+      </mxCell>
+      <mxCell id="src_ig_vn" value="&lt;b&gt;Instagram Vietnam (VN_DISCOVERY)&lt;/b&gt;&lt;br&gt;Apify: &lt;font face='Courier New'&gt;apify/instagram-search-scraper&lt;/font&gt;&lt;br&gt;• Mode: &lt;b&gt;PRIMARY&lt;/b&gt; · Market: &lt;b&gt;VIETNAM&lt;/b&gt;&lt;br&gt;• Dùng &lt;font face='Courier New'&gt;seed_sets / seed_terms&lt;/font&gt; (immutable)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;strokeColor=#1565C0;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="46" y="274" width="428" height="120" as="geometry"/>
+      </mxCell>
+      <mxCell id="src_ig_dami" value="&lt;b&gt;Instagram POC Đối chiếu&lt;/b&gt;&lt;br&gt;Apify: &lt;font face='Courier New'&gt;dami_studio/instagram-trends-scraper&lt;/font&gt;&lt;br&gt;• Luồng đối chiếu chất lượng dữ liệu" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#1565C0;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="46" y="414" width="428" height="100" as="geometry"/>
+      </mxCell>
+      <mxCell id="src_tt" value="&lt;b&gt;TikTok Global &amp; Vietnam&lt;/b&gt;&lt;br&gt;&lt;font color='#2E7D32'&gt;&lt;b&gt;CHỜ CHỐT PROVIDER (PHASE 0)&lt;/b&gt;&lt;/font&gt;&lt;br&gt;• 2 luồng độc lập: &lt;b&gt;GLOBAL&lt;/b&gt; &amp; &lt;b&gt;VIETNAM&lt;/b&gt;&lt;br&gt;• Dùng chung CanonicalRunContract" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#FFF8E1;strokeColor=#2E7D32;strokeWidth=2;dashed=1;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="46" y="534" width="428" height="120" as="geometry"/>
+      </mxCell>
+      <mxCell id="src_risk" value="&lt;b&gt;⚠ Rủi ro &amp; Giới hạn Nguồn&lt;/b&gt;&lt;br&gt;• Rate limit / 429 &amp; chi phí Apify compute units.&lt;br&gt;• Schema drift từ scraper bên thứ 3.&lt;br&gt;• Truncation khi chạm &lt;font face='Courier New'&gt;primary_item_limit&lt;/font&gt;." style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#FFF5F5;strokeColor=#C62828;strokeWidth=2;dashed=1;fontSize=10;fontColor=#B71C1C;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="46" y="674" width="428" height="120" as="geometry"/>
+      </mxCell>
+
+      <!-- Orchestrator & Control Plane -->
+      <mxCell id="orch_airflow" value="&lt;b&gt;Airflow Scheduler &amp; PipelineRunner&lt;/b&gt;&lt;br&gt;• 4 DAGs độc lập (15:00 Asia/Ho_Chi_Minh, &lt;font face='Courier New'&gt;catchup=False&lt;/font&gt;)&lt;br&gt;• &lt;b&gt;BudgetGuard&lt;/b&gt;: chặn vượt &lt;font face='Courier New'&gt;spend_cap&lt;/font&gt;&lt;br&gt;• Retry max 3 lần cho lỗi &lt;font face='Courier New'&gt;is_retryable=True&lt;/font&gt;&lt;br&gt;• Dừng ngay với &lt;font face='Courier New'&gt;AUTH_ERROR / SCHEMA_DRIFT&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE7F6;strokeColor=#7B1FA2;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="546" y="134" width="328" height="170" as="geometry"/>
+      </mxCell>
+      <mxCell id="orch_pg" value="&lt;b&gt;PostgreSQL Control Plane (sti_control)&lt;/b&gt;&lt;br&gt;• &lt;font face='Courier New'&gt;sources&lt;/font&gt;, &lt;font face='Courier New'&gt;source_configs&lt;/font&gt; (immutable)&lt;br&gt;• &lt;font face='Courier New'&gt;active_source_configs&lt;/font&gt;, &lt;font face='Courier New'&gt;seed_sets / seed_terms&lt;/font&gt;&lt;br&gt;• &lt;font face='Courier New'&gt;collection_runs&lt;/font&gt; (1 active attempt / logical_run_key)&lt;br&gt;• &lt;font face='Courier New'&gt;collection_errors&lt;/font&gt; (redacted), &lt;font face='Courier New'&gt;object_manifests&lt;/font&gt;&lt;br&gt;• RLS bật · chỉ cấp quyền &lt;font face='Courier New'&gt;service_role&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1BEE7;strokeColor=#6A1B9A;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="546" y="324" width="328" height="200" as="geometry"/>
+      </mxCell>
+      <mxCell id="orch_sec" value="&lt;b&gt;Secret Store&lt;/b&gt;&lt;br&gt;Apify API Token, &lt;font face='Courier New'&gt;DATABASE_URL&lt;/font&gt;, S3 Keys&lt;br&gt;(Không lưu secret trong &lt;font face='Courier New'&gt;sti_control&lt;/font&gt;)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#2E7D32;strokeWidth=2;dashed=1;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="546" y="544" width="328" height="100" as="geometry"/>
+      </mxCell>
+
+      <!-- Adapters & Contracts -->
+      <mxCell id="adp_contract" value="&lt;b&gt;CanonicalRunContract (STI-101)&lt;/b&gt;&lt;br&gt;• Tách &lt;font face='Courier New'&gt;execution_status&lt;/font&gt; / &lt;font face='Courier New'&gt;result_state&lt;/font&gt; / &lt;font face='Courier New'&gt;completeness_state&lt;/font&gt;&lt;br&gt;• Hỗ trợ &lt;font face='Courier New'&gt;PRIMARY&lt;/font&gt; &amp; &lt;font face='Courier New'&gt;ENRICHMENT (parent_run_id)&lt;/font&gt;&lt;br&gt;• Validate trước khi ghi vào PostgreSQL" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#B2EBF2;strokeColor=#00838F;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="946" y="134" width="388" height="140" as="geometry"/>
+      </mxCell>
+      <mxCell id="adp_norm" value="&lt;b&gt;Instagram Adapters (STI-103)&lt;/b&gt;&lt;br&gt;• &lt;font face='Courier New'&gt;YugenoxInstagramTrendsAdapter&lt;/font&gt;&lt;br&gt;• &lt;font face='Courier New'&gt;ApifyInstagramSearchAdapter&lt;/font&gt;&lt;br&gt;• &lt;font face='Courier New'&gt;DamiInstagramTrendsAdapter&lt;/font&gt;&lt;br&gt;• Phát hiện &lt;font face='Courier New'&gt;SCHEMA_DRIFT&lt;/font&gt; &amp; &lt;font face='Courier New'&gt;is_truncated&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#80DEEA;strokeColor=#006978;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="946" y="294" width="388" height="170" as="geometry"/>
+      </mxCell>
+
+      <!-- Bronze -->
+      <mxCell id="brz_writer" value="&lt;b&gt;BronzeWriter (STI-104)&lt;/b&gt;&lt;br&gt;• Append-only &lt;font face='Courier New'&gt;JSONL&lt;/font&gt; (UTF-8)&lt;br&gt;• Path: &lt;font face='Courier New'&gt;{platform}/{market}/{date}/{run_id}/part-000.jsonl&lt;/font&gt;&lt;br&gt;• Tự tính &lt;font face='Courier New'&gt;checksum_sha256&lt;/font&gt; &amp; &lt;font face='Courier New'&gt;item_count&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE0B2;strokeColor=#E65100;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="1406" y="134" width="308" height="150" as="geometry"/>
+      </mxCell>
+      <mxCell id="brz_s3" value="&lt;b&gt;Supabase Storage S3 (sti-bronze)&lt;/b&gt;&lt;br&gt;• Lưu trữ raw JSONL (TTL 7 ngày)&lt;br&gt;• &lt;b&gt;BronzeCleanupJob&lt;/b&gt;: xóa idempotent khi quá &lt;font face='Courier New'&gt;expires_at&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFCC80;strokeColor=#EF6C00;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="1406" y="304" width="308" height="140" as="geometry"/>
+      </mxCell>
+
+      <!-- Silver -->
+      <mxCell id="slv_trino" value="&lt;b&gt;Supabase Analytics Bucket + Trino&lt;/b&gt;&lt;br&gt;&lt;font color='#2E7D32'&gt;&lt;b&gt;SPIKE STI-104A (PHASE 1 → PHASE 2)&lt;/b&gt;&lt;/font&gt;&lt;br&gt;• Iceberg Parquet tables" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#CFD8DC;strokeColor=#2E7D32;strokeWidth=2;dashed=1;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="1786" y="134" width="388" height="110" as="geometry"/>
+      </mxCell>
+      <mxCell id="slv_tables" value="&lt;b&gt;Silver Modeled Tables&lt;/b&gt;&lt;br&gt;• &lt;font face='Courier New'&gt;fact_trend_items&lt;/font&gt;&lt;br&gt;• &lt;font face='Courier New'&gt;dim_source&lt;/font&gt;, &lt;font face='Courier New'&gt;dim_seed_term&lt;/font&gt;&lt;br&gt;• Chuẩn hóa &amp; dedup theo &lt;font face='Courier New'&gt;logical_run_key&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#B0BEC5;strokeColor=#37474F;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="1786" y="264" width="388" height="140" as="geometry"/>
+      </mxCell>
+
+      <!-- Gold & BI -->
+      <mxCell id="gld_marts" value="&lt;b&gt;Gold Serving Marts&lt;/b&gt;&lt;br&gt;• Top Trends Global vs Vietnam&lt;br&gt;• Movers, Velocity &amp; Cross-platform&lt;br&gt;• Không để partial run ghi đè snapshot tốt" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFECB3;strokeColor=#F9A825;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="2246" y="134" width="428" height="150" as="geometry"/>
+      </mxCell>
+      <mxCell id="bi_dash" value="&lt;b&gt;BI &amp; Pipeline Observability&lt;/b&gt;&lt;br&gt;• Trend Dashboard (Global / Vietnam)&lt;br&gt;• Run health: success rate, latency, spend, &lt;font face='Courier New'&gt;collection_errors&lt;/font&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#2E7D32;strokeWidth=2;dashed=1;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="2246" y="514" width="428" height="140" as="geometry"/>
+      </mxCell>
+
+      <!-- Edges -->
+      <mxCell id="e1" value="daily 15:00" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1565C0;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=9;" edge="1" parent="1" source="src_ig_gl" target="orch_airflow">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e2" value="VN_DISCOVERY" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1565C0;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=9;" edge="1" parent="1" source="src_ig_vn" target="orch_airflow">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e3" value="state &amp; manifest" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#7B1FA2;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=9;" edge="1" parent="1" source="orch_airflow" target="orch_pg">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e4" value="raw items" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#00838F;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=9;" edge="1" parent="1" source="orch_airflow" target="adp_norm">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e5" value="JSONL + sha256" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#E65100;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=9;" edge="1" parent="1" source="adp_norm" target="brz_writer">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e6" value="put_object" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#E65100;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=9;" edge="1" parent="1" source="brz_writer" target="brz_s3">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e7" value="Phase 2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#455A64;strokeWidth=1.5;dashed=1;endArrow=block;endFill=1;fontSize=9;" edge="1" parent="1" source="brz_s3" target="slv_tables">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e8" value="aggregate" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#F9A825;strokeWidth=1.5;dashed=1;endArrow=block;endFill=1;fontSize=9;" edge="1" parent="1" source="slv_tables" target="gld_marts">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e9" value="serve" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2E7D32;strokeWidth=1.5;dashed=1;endArrow=block;endFill=1;fontSize=9;" edge="1" parent="1" source="gld_marts" target="bi_dash">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+
+      <!-- Legend -->
+      <mxCell id="legend" value="&lt;b&gt;Chú giải (Legend)&lt;/b&gt;&lt;br&gt;• &lt;b&gt;Khung liền:&lt;/b&gt; Đã chốt thiết kế / đã có code hoặc DDL ở Phase 1 (&lt;font face='Courier New'&gt;sti_control&lt;/font&gt;, &lt;font face='Courier New'&gt;CanonicalRunContract&lt;/font&gt;, Instagram Adapters, &lt;font face='Courier New'&gt;BronzeWriter&lt;/font&gt;, &lt;font face='Courier New'&gt;PipelineRunner&lt;/font&gt;).&lt;br&gt;• &lt;b&gt;Khung xanh lá nét đứt:&lt;/b&gt; Cần xác nhận / đang spike (TikTok provider, Secret Store, Trino + Analytics Bucket &lt;font face='Courier New'&gt;STI-104A&lt;/font&gt;, BI).&lt;br&gt;• &lt;b&gt;Khung đỏ nét đứt:&lt;/b&gt; Rủi ro vận hành (rate limit, schema drift, truncation)." style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fontSize=11;fillColor=#FAFAFA;strokeColor=#90A4AE;fontColor=#37474F;" vertex="1" parent="1">
+        <mxGeometry x="30" y="1040" width="2660" height="120" as="geometry"/>
+      </mxCell>
+    </root>
+  </mxGraphModel>
+</diagram>
+</mxfile>
