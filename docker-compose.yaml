@@ -1,0 +1,17 @@
+services:
+  airflow:
+    image: apache/airflow:2.10.4-python3.12
+    container_name: sti-airflow
+    command: standalone
+    ports:
+      - "8081:8080"
+    env_file:
+      - .env
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      PYTHONPATH: /opt/airflow
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./src:/opt/airflow/src
+      - ./docker/airflow/logs:/opt/airflow/logs
