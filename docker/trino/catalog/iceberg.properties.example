@@ -1,0 +1,16 @@
+# Trino Iceberg REST Catalog for Supabase Analytics Bucket (STI-104A)
+# Reads values directly from environment variables (.env) via Trino's ${ENV:...} syntax.
+
+connector.name=iceberg
+iceberg.catalog.type=rest
+iceberg.rest-catalog.uri=${ENV:ICEBERG_REST_URI}
+iceberg.rest-catalog.warehouse=${ENV:ANALYTICS_BUCKET}
+iceberg.rest-catalog.security=OAUTH2
+iceberg.rest-catalog.oauth2.token=${ENV:SUPABASE_SERVICE_ROLE_KEY}
+
+fs.native-s3.enabled=true
+s3.endpoint=${ENV:S3_ENDPOINT_URL}
+s3.region=${ENV:S3_REGION}
+s3.path-style-access=true
+s3.aws-access-key=${ENV:AWS_ACCESS_KEY_ID}
+s3.aws-secret-key=${ENV:AWS_SECRET_ACCESS_KEY}
