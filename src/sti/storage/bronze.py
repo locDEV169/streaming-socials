@@ -81,8 +81,9 @@ class BronzeWriter:
 class BronzeCleanupJob:
     """Idempotent cleanup job for expired Bronze S3 objects."""
 
-    def __init__(self, s3_client: S3ClientProtocol) -> None:
+    def __init__(self, s3_client: S3ClientProtocol, bucket_name: str = "sti-bronze") -> None:
         self._s3 = s3_client
+        self._bucket = bucket_name
 
     def delete_expired(
         self, expired_objects: list[tuple[str, str]]
@@ -94,5 +95,26 @@ class BronzeCleanupJob:
                 self._s3.delete_object(Bucket=bucket, Key=key)
                 deleted.append(key)
             except Exception:
+                failed.append(key)
+        return {"deleted": deleted, "failed": failed}
+
+    def run_cleanup_cycle(
+        self,
+        repo: ControlPlaneRepository,
+        now_utc: datetime | None = None,
+        limit: int = 100,
+    ) -> dict[str, list[str]]:
+        """Fetch expired manifests from PostgreSQL, delete from S3, and update manifest state."""
+        now = now_utc or datetime.now(timezone.utc)
+        expired = repo.list_expired_manifests(now, limit=limit)
+        deleted: list[str] = []
+        failed: list[str] = []
+        for key in expired:
+            try:
+                self._s3.delete_object(Bucket=self._bucket, Key=key)
+                repo.mark_manifest_deleted(key, now)
+                deleted.append(key)
+            except Exception as exc:
+                repo.mark_manifest_delete_failed(key, str(exc))
                 failed.append(key)
         return {"deleted": deleted, "failed": failed}
