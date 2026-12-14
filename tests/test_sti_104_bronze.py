@@ -60,6 +60,22 @@ class TestBronzeStorage(unittest.TestCase):
         self.assertEqual(outcome["failed"], ["k2"])
         self.assertNotIn(("sti-bronze", "k1"), s3.objects)
 
+    def test_run_cleanup_cycle_updates_manifest_state(self) -> None:
+        s3 = FakeS3Client(fail_keys={"k2"})
+        s3.objects[("sti-bronze", "k1")] = b"data1"
+        s3.objects[("sti-bronze", "k2")] = b"data2"
+
+        conn = FakeConnection()
+        conn.cursor_obj.fetchall = lambda: [("k1",), ("k2",)]
+        repo = ControlPlaneRepository(conn)
+
+        job = BronzeCleanupJob(s3)
+        outcome = job.run_cleanup_cycle(repo, now_utc=datetime(2026, 12, 11, tzinfo=timezone.utc))
+
+        self.assertEqual(outcome["deleted"], ["k1"])
+        self.assertEqual(outcome["failed"], ["k2"])
+        self.assertEqual(conn.committed, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -33,19 +33,20 @@ class ControlPlaneRepository:
     def create_collection_run(self, contract: CanonicalRunContract) -> None:
         """Validate and insert a new collection_runs row."""
         contract.validate()
+        run_kind = "COLLECTION" if contract.mode.value == "PRIMARY" else "ENRICHMENT"
         sql = """
             INSERT INTO sti_control.collection_runs (
                 run_id, logical_run_key, attempt_no, source_config_id,
-                parent_run_id, mode, market_scope, window_start, window_end,
+                parent_run_id, run_kind, window_start, window_end,
                 scheduled_at, execution_status, result_state, completeness_state,
-                market_confidence, schema_version, provider, actor_version,
-                dataset_id, items_fetched, items_persisted, is_truncated,
-                truncation_reason, cost_estimate, cost_actual, currency,
+                schema_version, dataset_id, config_fingerprint,
+                items_fetched, items_written, is_truncated,
+                cost_estimate, cost_actual, currency,
                 started_at, finished_at
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                %s, %s, %s, %s, %s, %s, %s
+                %s, %s, %s
             )
         """
         params = (
@@ -54,23 +55,19 @@ class ControlPlaneRepository:
             contract.attempt_no,
             contract.source_config_id,
             contract.parent_run_id,
-            contract.mode.value,
-            contract.market_scope.value,
+            run_kind,
             contract.observation_window.start_utc,
             contract.observation_window.end_utc,
             contract.scheduled_at_utc,
             contract.execution_status.value,
             contract.result_state.value,
             contract.completeness_state.value,
-            contract.market_confidence.value,
             contract.schema_version,
-            contract.provider,
-            contract.actor_version,
             contract.dataset_id,
+            contract.config_fingerprint,
             contract.items_fetched,
             contract.items_persisted,
             contract.is_truncated,
-            contract.truncation_reason,
             contract.cost_estimate,
             contract.cost_actual,
             contract.currency,
@@ -98,7 +95,7 @@ class ControlPlaneRepository:
                 result_state = %s,
                 completeness_state = %s,
                 items_fetched = %s,
-                items_persisted = %s,
+                items_written = %s,
                 finished_at = COALESCE(%s, finished_at)
             WHERE run_id = %s
         """
@@ -159,11 +156,13 @@ class ControlPlaneRepository:
         byte_size: int,
         item_count: int,
         expires_at: datetime,
+        schema_version: str = "1.0.0",
     ) -> None:
         """Register a Bronze S3 object in sti_control.object_manifests."""
+        _ = bucket_name  # bucket is configured at storage layer
         sql = """
             INSERT INTO sti_control.object_manifests (
-                object_key, run_id, bucket_name, format,
+                object_key, run_id, format, schema_version,
                 checksum_sha256, byte_size, item_count, expires_at
             ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
         """
@@ -173,12 +172,53 @@ class ControlPlaneRepository:
             (
                 object_key,
                 run_id,
-                bucket_name,
                 object_format,
+                schema_version,
                 checksum_sha256,
                 byte_size,
                 item_count,
                 expires_at,
             ),
         )
+        self._conn.commit()
+
+    def list_expired_manifests(
+        self, now_utc: datetime, limit: int = 100
+    ) -> list[str]:
+        """Return object_keys ready for 7-day cleanup."""
+        sql = """
+            SELECT object_key
+            FROM sti_control.object_manifests
+            WHERE expires_at < %s
+              AND deleted_at IS NULL
+            ORDER BY expires_at ASC
+            LIMIT %s
+        """
+        cur = self._conn.cursor()
+        cur.execute(sql, (now_utc, limit))
+        return [row[0] for row in cur.fetchall()]
+
+    def mark_manifest_deleted(self, object_key: str, deleted_at: datetime) -> None:
+        """Mark a Bronze manifest as deleted and increment cleanup_attempt_count."""
+        sql = """
+            UPDATE sti_control.object_manifests
+            SET deleted_at = %s,
+                delete_error = NULL,
+                cleanup_attempt_count = cleanup_attempt_count + 1
+            WHERE object_key = %s
+        """
+        cur = self._conn.cursor()
+        cur.execute(sql, (deleted_at, object_key))
+        self._conn.commit()
+
+    def mark_manifest_delete_failed(self, object_key: str, error_message: str) -> None:
+        """Record a failed cleanup attempt without setting deleted_at."""
+        sql = """
+            UPDATE sti_control.object_manifests
+            SET delete_error = %s,
+                cleanup_attempt_count = cleanup_attempt_count + 1
+            WHERE object_key = %s
+        """
+        cur = self._conn.cursor()
+        cur.execute(sql, (error_message[:500], object_key))
         self._conn.commit()
