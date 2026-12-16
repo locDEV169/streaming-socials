@@ -44,7 +44,7 @@ Actor adapters phải thay thế được mà không đổi schema/dashboard. T�
 - `GLOBAL`: board/chart thật sự global hoặc global feed/chart được nguồn chỉ rõ.
 - `VN`: nguồn/endpoint có filter Vietnam hoặc Creative Center region VN.
 - `VN_DISCOVERY`: query/hashtag/locale discovery nhằm nghiên cứu Việt Nam nhưng không có ranking theo quốc gia được bảo đảm.
-- `market_confidence`: mức tin cậy về địa lý nguồn, không phải độ chính xác của nội dung. Confidence phải đi cùng `source_type` và không được dùng để khẳng định quốc tịch/vị trí creator.
+- `market_confidence`: mức tin cậy về địa lý nguồn, không phải độ chính xác của nội dung. Kiểu `NUMERIC(5,4)` trong khoảng `[0.0, 1.0]` (`< 0.4`: Low, `0.4–0.75`: Medium, `>= 0.75`: High). Confidence phải đi cùng `source_type` và không được dùng để khẳng định quốc tịch/vị trí creator.
 
 ## 3. Collection schedule and cost management
 
@@ -128,12 +128,12 @@ The detailed logical schema, table grain, keys, fields, relationships, storage o
 - Bronze: the only layer that stores unmodified provider payloads (raw JSON/JSONL) in Supabase Storage; PostgreSQL manifests point to those objects.
 - Silver: normalized `trend_observations`, content identity plus `content_sightings`, metric snapshots, creators, hashtags/sounds and evidence bridges. This layer holds queryable normalized detail/evidence for consumers.
 - Gold: canonical trend entities/aliases/members, `trend_snapshots`, `trend_relationships`, opportunity candidates, and `ai_insights` when enabled. This layer holds derived rankings, scores and summary products for consumers.
-- The API/consumers read Silver/Gold, not Bronze raw by default. Preserve `source_id` to the source registry and `run_id`/platform/market/time lineage. Missing metrics stay NULL. Bronze TTL is 7 days; derived-data retention is a separate decision.
-- `collection_runs` separates `execution_status` from `result_state` and completeness/truncation; empty successful results are not failures.
-- `content_items` is platform identity only. Source/market/query attribution belongs in `content_sightings` and `trend_content_evidence`.
-- Enrichment enablement is versioned per `(source_id, market_scope, config_version)` in `source_configs`; each run references the exact config version/fingerprint. AI Analyst remains a separate switch.
+- The API/consumers read Silver/Gold, not Bronze raw by default. Preserve `source_id` to the source registry and `run_id`/platform/market/time lineage. Missing metrics stay NULL. Bronze TTL is 7 days; derived-data retention (Silver, Gold, `content_metrics`, `ai_insights`) is **60 days** for demo.
+- `collection_runs` separates `execution_status` (`PENDING`, `RUNNING`, `SUCCEEDED`, `FAILED`, `CANCELLED`) from `result_state` and completeness/truncation (`is_truncated = true` with `execution_status = 'SUCCEEDED'`); empty successful results are not failures.
+- `content_items` is platform identity only. Source/market/query attribution belongs in `content_sightings` and `trend_content_evidence`; `content_metric_snapshots` are tracked per `market_scope`.
+- Enrichment enablement: `ENRICHMENT_ENABLED` (env) acts as the global kill-switch; `source_configs.enrichment_enabled` is the per-source/market override (active only when both are true), versioned per `(source_id, market_scope, config_version)` with `enrichment_config_version` recorded on runs/insights. Re-enabling enrichment triggers backfill for previously un-enriched items. AI Analyst remains a separate switch.
 
-Stable IDs: prefer provider external IDs. If unavailable, use a documented actor-specific key from stable fields, scoped by `source_id` and mode; observation identity also includes `run_id` so snapshots persist. Never use rank as an identifier. If no stable content ID or verified canonical URL exists, do not deduplicate across runs.
+Stable IDs: prefer provider external IDs. If unavailable, use a documented actor-specific key from stable fields (`id`/`postId` -> `canonical_url` stripped of query params -> `(kind, keyword)`), scoped by `(snapshot_id, source_id, canonical_external_id)`. Do **not** include `section` or `rank` in `observation_id` (same `url`/`keyword` across different sections in one snapshot maps to 1 `observation_id`). If no stable content ID or verified canonical URL exists, do not deduplicate across runs.
 
 The PostgreSQL serving projection remains undecided. Iceberg Gold is the intended analytics history source of truth, subject to the Supabase Analytics Bucket and Trino compatibility spike.
 

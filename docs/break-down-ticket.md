@@ -36,6 +36,9 @@
 | DEC-03 | Daily 15:00 ICT, four independent pipeline runs, raw Bronze TTL 7 days; suggested caps are in the spec. | Schedule/TTL decided; validate provider caps and spend before live |
 | DEC-04 | Query Gold through Trino or a rebuildable PostgreSQL projection. | Phase 4 |
 | DEC-05 | AI provider/budget, alert channel, thresholds. | Needed before enabling those features |
+| DEC-06 | `trend_snapshots` grain `(source_id, market_scope, window_start, window_end, trend_id)` cho phép gộp nhiều `collection_runs`; `observation_id` hash từ `(snapshot_id, source_id, canonical_external_id)` (bỏ `section` và `rank`). | Locked |
+| DEC-07 | `collection_runs`: `execution_status = 'SUCCEEDED'` kèm `is_truncated = true`; `content_metric_snapshots` tách theo `market_scope`; `ENRICHMENT_ENABLED` (global kill-switch) + `source_configs.enrichment_enabled` (override, có backfill dữ liệu cũ). | Locked |
+| DEC-08 | Retention demo: Bronze 7 ngày, Silver/Gold/Metrics/AI Insights **60 ngày**; `market_confidence` `NUMERIC(5,4)` `[0.0, 1.0]` (`< 0.4` Low, `0.4–0.75` Medium, `>= 0.75` High). | Locked |
 
 The four-pipeline scope and bounded enrichment are the intended POC. Before live, configure service credentials in a secret store, verify all provider modes and Supabase connections, set total spend limits, and run bounded smoke runs. There is no manual deletion approver or app authentication in this POC. Supabase Analytics Bucket/Trino compatibility must pass STI-104A before Silver/Gold writes.
 
