@@ -36,10 +36,9 @@ class MarketScope(str, Enum):
 
 
 class ExecutionStatus(str, Enum):
-    QUEUED = "QUEUED"
+    PENDING = "PENDING"
     RUNNING = "RUNNING"
-    SUCCESS = "SUCCESS"
-    PARTIAL = "PARTIAL"
+    SUCCEEDED = "SUCCEEDED"
     FAILED = "FAILED"
     CANCELLED = "CANCELLED"
 
@@ -96,7 +95,7 @@ class CanonicalRunContract:
     provider: str
     actor_version: str
     config_fingerprint: str
-    execution_status: ExecutionStatus = ExecutionStatus.QUEUED
+    execution_status: ExecutionStatus = ExecutionStatus.PENDING
     result_state: ResultState = ResultState.NOT_EVALUATED
     completeness_state: CompletenessState = CompletenessState.UNKNOWN
     market_confidence: MarketConfidence = MarketConfidence.UNKNOWN
@@ -158,7 +157,7 @@ class CanonicalRunContract:
 
     def _validate_state_shape(self) -> None:
         non_evaluated_statuses = {
-            ExecutionStatus.QUEUED,
+            ExecutionStatus.PENDING,
             ExecutionStatus.RUNNING,
             ExecutionStatus.FAILED,
             ExecutionStatus.CANCELLED,
@@ -170,16 +169,10 @@ class CanonicalRunContract:
                 )
             return
 
-        if self.execution_status == ExecutionStatus.SUCCESS:
+        if self.execution_status == ExecutionStatus.SUCCEEDED:
             if self.result_state not in {ResultState.HAS_DATA, ResultState.EMPTY}:
-                raise ContractValidationError("SUCCESS runs must have result_state=HAS_DATA or EMPTY.")
+                raise ContractValidationError("SUCCEEDED runs must have result_state=HAS_DATA or EMPTY.")
             return
-
-        if self.execution_status == ExecutionStatus.PARTIAL:
-            if self.result_state != ResultState.HAS_DATA:
-                raise ContractValidationError("PARTIAL runs must have result_state=HAS_DATA.")
-            if self.completeness_state != CompletenessState.PARTIAL:
-                raise ContractValidationError("PARTIAL runs must have completeness_state=PARTIAL.")
 
     def _validate_counts_and_truncation(self) -> None:
         if self.items_fetched < 0 or self.items_persisted < 0:

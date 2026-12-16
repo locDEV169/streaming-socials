@@ -106,7 +106,7 @@ class TestControlPlaneRepository(unittest.TestCase):
 
         repo.transition_run_state(
             run_id="run-102",
-            execution_status=ExecutionStatus.SUCCESS,
+            execution_status=ExecutionStatus.SUCCEEDED,
             result_state=ResultState.HAS_DATA,
             completeness_state=CompletenessState.COMPLETE,
             items_fetched=50,

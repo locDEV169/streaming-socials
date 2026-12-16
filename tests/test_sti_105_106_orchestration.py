@@ -68,7 +68,7 @@ class TestPipelineRunner(unittest.TestCase):
             return [{"id": "1", "url": "https://instagram.com/p/1"}]
 
         status = runner.run(_make_contract(), self.adapter, flaky_fetch)
-        self.assertEqual(status, ExecutionStatus.SUCCESS)
+        self.assertEqual(status, ExecutionStatus.SUCCEEDED)
         self.assertEqual(calls["n"], 2)
 
     def test_non_retryable_error_fails_immediately(self) -> None:
@@ -86,7 +86,7 @@ class TestPipelineRunner(unittest.TestCase):
     def test_empty_result_returns_success(self) -> None:
         runner = PipelineRunner(self.repo, self.bronze, BudgetGuard(Decimal("5.00")))
         status = runner.run(_make_contract(), self.adapter, lambda: [])
-        self.assertEqual(status, ExecutionStatus.SUCCESS)
+        self.assertEqual(status, ExecutionStatus.SUCCEEDED)
 
     def test_truncated_result_returns_partial(self) -> None:
         runner = PipelineRunner(self.repo, self.bronze, BudgetGuard(Decimal("5.00")))
@@ -99,7 +99,7 @@ class TestPipelineRunner(unittest.TestCase):
             ],
             primary_item_limit=1,
         )
-        self.assertEqual(status, ExecutionStatus.PARTIAL)
+        self.assertEqual(status, ExecutionStatus.SUCCEEDED)
 
 
 if __name__ == "__main__":
