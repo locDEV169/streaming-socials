@@ -1,13 +1,18 @@
 """Offline fixture tests for STI-103 Instagram provider adapters."""
 
+import json
+from pathlib import Path
 import unittest
 
 from src.sti.adapters import (
+    ApifyActorFetcher,
     ApifyInstagramSearchAdapter,
     DamiInstagramTrendsAdapter,
     ProviderError,
     YugenoxInstagramTrendsAdapter,
 )
+
+FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 
 
 class TestInstagramAdapters(unittest.TestCase):
@@ -49,6 +54,19 @@ class TestInstagramAdapters(unittest.TestCase):
             adapter.parse_items([{"id": "101"}])  # missing required 'url'
         self.assertEqual(ctx.exception.error_code, "SCHEMA_DRIFT")
         self.assertFalse(ctx.exception.is_retryable)
+
+    def test_offline_json_fixtures_parse_cleanly(self) -> None:
+        yug_raw = json.loads((FIXTURES_DIR / "yugenox_global.json").read_text(encoding="utf-8"))
+        vn_raw = json.loads((FIXTURES_DIR / "apify_vn_discovery.json").read_text(encoding="utf-8"))
+        dami_raw = json.loads((FIXTURES_DIR / "dami_comparison.json").read_text(encoding="utf-8"))
+
+        self.assertEqual(len(YugenoxInstagramTrendsAdapter().parse_items(yug_raw).items), 2)
+        self.assertEqual(len(ApifyInstagramSearchAdapter().parse_items(vn_raw).items), 2)
+        self.assertEqual(len(DamiInstagramTrendsAdapter().parse_items(dami_raw).items), 1)
+
+    def test_apify_fetcher_rejects_empty_token(self) -> None:
+        with self.assertRaises(ValueError):
+            ApifyActorFetcher("   ")
 
 
 if __name__ == "__main__":

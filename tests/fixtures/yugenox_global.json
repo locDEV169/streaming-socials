@@ -1,0 +1,34 @@
+[
+  {
+    "dataType": "trend",
+    "displayName": "#globalTrend1",
+    "featuredReel": null,
+    "keyword": "globalTrend1",
+    "kind": "hashtag",
+    "postCount": 12500,
+    "profile": null,
+    "rank": 1,
+    "scrapedAt": "2026-12-16T06:00:00Z",
+    "section": "trending",
+    "sectionTitle": "Trending Now",
+    "source": "instagram",
+    "thumbnailUrl": "https://example.com/thumb1.jpg",
+    "url": "https://www.instagram.com/explore/tags/globaltrend1/"
+  },
+  {
+    "dataType": "trend",
+    "displayName": null,
+    "featuredReel": null,
+    "keyword": "globalTrend2",
+    "kind": "hashtag",
+    "postCount": null,
+    "profile": null,
+    "rank": 2,
+    "scrapedAt": "2026-12-16T05:30:00Z",
+    "section": "trending",
+    "sectionTitle": "Trending Now",
+    "source": "instagram",
+    "thumbnailUrl": null,
+    "url": "https://www.instagram.com/explore/tags/globaltrend2/"
+  }
+]

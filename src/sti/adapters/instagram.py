@@ -47,15 +47,20 @@ class YugenoxInstagramTrendsAdapter:
     ) -> AdapterFetchResult:
         normalized: list[dict[str, Any]] = []
         for item in raw_items:
-            _require_keys(item, ("id", "url"), self.actor_version)
+            _require_keys(item, ("url",), self.actor_version)
             normalized.append(
                 {
-                    "external_id": str(item["id"]),
+                    "external_id": str(item.get("id") or item["url"]),
                     "url": str(item["url"]),
-                    "caption": item.get("caption"),
-                    "likes_count": item.get("likesCount"),
-                    "comments_count": item.get("commentsCount"),
-                    "timestamp": item.get("timestamp"),
+                    "keyword": item.get("keyword"),
+                    "display_name": item.get("displayName"),
+                    "kind": item.get("kind"),
+                    "section": item.get("section"),
+                    "section_title": item.get("sectionTitle"),
+                    "rank": item.get("rank"),
+                    "post_count": item.get("postCount"),
+                    "thumbnail_url": item.get("thumbnailUrl"),
+                    "scraped_at": item.get("scrapedAt"),
                 }
             )
         return _apply_limit(normalized, primary_item_limit, dataset_id)
