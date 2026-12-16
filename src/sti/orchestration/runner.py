@@ -118,15 +118,15 @@ class PipelineRunner:
 
         count = len(parsed.items)
         if parsed.is_truncated:
-            status = ExecutionStatus.PARTIAL
+            status = ExecutionStatus.SUCCEEDED
             result_state = ResultState.HAS_DATA
             completeness = CompletenessState.PARTIAL
         elif count == 0:
-            status = ExecutionStatus.SUCCESS
+            status = ExecutionStatus.SUCCEEDED
             result_state = ResultState.EMPTY
             completeness = CompletenessState.COMPLETE
         else:
-            status = ExecutionStatus.SUCCESS
+            status = ExecutionStatus.SUCCEEDED
             result_state = ResultState.HAS_DATA
             completeness = CompletenessState.COMPLETE
 

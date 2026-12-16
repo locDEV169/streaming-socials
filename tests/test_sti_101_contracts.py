@@ -40,7 +40,7 @@ def _make_valid_run(**overrides) -> CanonicalRunContract:
         provider="apify",
         actor_version="yugenox/instagram-trends-scraper@1.2.0",
         config_fingerprint="sha256:abc123",
-        execution_status=ExecutionStatus.SUCCESS,
+        execution_status=ExecutionStatus.SUCCEEDED,
         result_state=ResultState.HAS_DATA,
         completeness_state=CompletenessState.COMPLETE,
         market_confidence=MarketConfidence.HIGH,
@@ -71,7 +71,7 @@ class TestCanonicalRunContract(unittest.TestCase):
 
     def test_valid_partial_has_data(self) -> None:
         run = _make_valid_run(
-            execution_status=ExecutionStatus.PARTIAL,
+            execution_status=ExecutionStatus.SUCCEEDED,
             result_state=ResultState.HAS_DATA,
             completeness_state=CompletenessState.PARTIAL,
             is_truncated=True,
@@ -103,17 +103,8 @@ class TestCanonicalRunContract(unittest.TestCase):
 
     def test_rejects_success_with_not_evaluated(self) -> None:
         run = _make_valid_run(
-            execution_status=ExecutionStatus.SUCCESS,
+            execution_status=ExecutionStatus.SUCCEEDED,
             result_state=ResultState.NOT_EVALUATED,
-        )
-        with self.assertRaises(ContractValidationError):
-            run.validate()
-
-    def test_rejects_partial_without_partial_completeness(self) -> None:
-        run = _make_valid_run(
-            execution_status=ExecutionStatus.PARTIAL,
-            result_state=ResultState.HAS_DATA,
-            completeness_state=CompletenessState.COMPLETE,
         )
         with self.assertRaises(ContractValidationError):
             run.validate()

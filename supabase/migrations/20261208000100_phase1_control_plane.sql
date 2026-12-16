@@ -85,7 +85,7 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     IF OLD.execution_status = NEW.execution_status THEN
-        IF OLD.execution_status IN ('SUCCESS', 'PARTIAL', 'FAILED', 'CANCELLED')
+        IF OLD.execution_status IN ('SUCCEEDED', 'FAILED', 'CANCELLED')
             AND (OLD.result_state, OLD.completeness_state, OLD.is_truncated, OLD.started_at, OLD.finished_at)
                 IS DISTINCT FROM
                 (NEW.result_state, NEW.completeness_state, NEW.is_truncated, NEW.started_at, NEW.finished_at) THEN
@@ -94,13 +94,13 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    IF OLD.execution_status = 'QUEUED'
+    IF OLD.execution_status = 'PENDING'
         AND NEW.execution_status IN ('RUNNING', 'FAILED', 'CANCELLED') THEN
         RETURN NEW;
     END IF;
 
     IF OLD.execution_status = 'RUNNING'
-        AND NEW.execution_status IN ('SUCCESS', 'PARTIAL', 'FAILED', 'CANCELLED') THEN
+        AND NEW.execution_status IN ('SUCCEEDED', 'FAILED', 'CANCELLED') THEN
         RETURN NEW;
     END IF;
 
@@ -174,6 +174,7 @@ CREATE TABLE sti_control.source_configs (
         CHECK (jsonb_typeof(enrichment_limits) = 'object'),
     seed_set_id UUID REFERENCES sti_control.seed_sets(seed_set_id) ON DELETE RESTRICT,
     config_fingerprint TEXT NOT NULL CHECK (length(btrim(config_fingerprint)) > 0),
+    enrichment_config_version TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT source_configs_source_market_version_uq
         UNIQUE (source_id, market_scope, config_version),
@@ -243,8 +244,8 @@ CREATE TABLE sti_control.collection_runs (
     finished_at TIMESTAMPTZ,
     window_start TIMESTAMPTZ,
     window_end TIMESTAMPTZ,
-    execution_status TEXT NOT NULL DEFAULT 'QUEUED'
-        CHECK (execution_status IN ('QUEUED', 'RUNNING', 'SUCCESS', 'PARTIAL', 'FAILED', 'CANCELLED')),
+    execution_status TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK (execution_status IN ('PENDING', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELLED')),
     result_state TEXT NOT NULL DEFAULT 'NOT_EVALUATED'
         CHECK (result_state IN ('NOT_EVALUATED', 'HAS_DATA', 'EMPTY')),
     completeness_state TEXT NOT NULL DEFAULT 'UNKNOWN'
@@ -253,6 +254,7 @@ CREATE TABLE sti_control.collection_runs (
     provider_run_id TEXT,
     dataset_id TEXT,
     config_fingerprint TEXT NOT NULL CHECK (length(btrim(config_fingerprint)) > 0),
+    enrichment_config_version TEXT,
     items_fetched BIGINT CHECK (items_fetched IS NULL OR items_fetched >= 0),
     items_written BIGINT CHECK (items_written IS NULL OR items_written >= 0),
     cost_estimate NUMERIC(12, 6) CHECK (cost_estimate IS NULL OR cost_estimate >= 0),
@@ -282,14 +284,12 @@ CREATE TABLE sti_control.collection_runs (
     CONSTRAINT collection_runs_truncation_ck
         CHECK (NOT is_truncated OR completeness_state = 'PARTIAL'),
     CONSTRAINT collection_runs_state_shape_ck CHECK (
-        (execution_status = 'QUEUED' AND started_at IS NULL AND finished_at IS NULL
+        (execution_status = 'PENDING' AND started_at IS NULL AND finished_at IS NULL
             AND result_state = 'NOT_EVALUATED' AND completeness_state = 'UNKNOWN')
         OR (execution_status = 'RUNNING' AND started_at IS NOT NULL AND finished_at IS NULL
             AND result_state = 'NOT_EVALUATED')
-        OR (execution_status = 'SUCCESS' AND started_at IS NOT NULL AND finished_at IS NOT NULL
+        OR (execution_status = 'SUCCEEDED' AND started_at IS NOT NULL AND finished_at IS NOT NULL
             AND result_state IN ('HAS_DATA', 'EMPTY'))
-        OR (execution_status = 'PARTIAL' AND started_at IS NOT NULL AND finished_at IS NOT NULL
-            AND result_state = 'HAS_DATA' AND completeness_state = 'PARTIAL')
         OR (execution_status IN ('FAILED', 'CANCELLED') AND finished_at IS NOT NULL
             AND result_state = 'NOT_EVALUATED')
     )
@@ -334,10 +334,10 @@ CREATE INDEX collection_runs_parent_idx
     ON sti_control.collection_runs (parent_run_id) WHERE parent_run_id IS NOT NULL;
 CREATE INDEX collection_runs_active_idx
     ON sti_control.collection_runs (scheduled_at)
-    WHERE execution_status IN ('QUEUED', 'RUNNING');
+    WHERE execution_status IN ('PENDING', 'RUNNING');
 CREATE UNIQUE INDEX collection_runs_one_active_attempt_uq
     ON sti_control.collection_runs (logical_run_key)
-    WHERE execution_status IN ('QUEUED', 'RUNNING');
+    WHERE execution_status IN ('PENDING', 'RUNNING');
 CREATE INDEX collection_errors_run_occurred_idx
     ON sti_control.collection_errors (run_id, occurred_at DESC);
 CREATE INDEX collection_errors_run_stage_attempt_idx
