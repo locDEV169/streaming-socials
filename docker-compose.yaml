@@ -15,3 +15,25 @@ services:
       - ./dags:/opt/airflow/dags
       - ./src:/opt/airflow/src
       - ./docker/airflow/logs:/opt/airflow/logs
+
+  iceberg-rest:
+    image: apache/iceberg-rest-fixture:latest
+    container_name: sti-iceberg-rest
+    ports:
+      - "8181:8181"
+    environment:
+      CATALOG_WAREHOUSE: file:///warehouse
+    volumes:
+      - ./docker/iceberg/warehouse:/warehouse
+
+  trino:
+    image: trinodb/trino:468
+    container_name: sti-trino
+    depends_on:
+      - iceberg-rest
+    ports:
+      - "8082:8080"
+    volumes:
+      - ./docker/trino/catalog:/etc/trino/catalog
+      - ./docker/iceberg/warehouse:/warehouse
+      - ./sql:/opt/sql
