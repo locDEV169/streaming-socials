@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from collections.abc import Callable
+from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any, Callable
+from typing import Any
 
 from src.sti.adapters import BaseProviderAdapter, ProviderError
 from src.sti.contracts import (
@@ -81,13 +82,15 @@ class PipelineRunner:
                         execution_status=ExecutionStatus.FAILED,
                         result_state=ResultState.NOT_EVALUATED,
                         completeness_state=CompletenessState.UNKNOWN,
-                        finished_at=datetime.now(timezone.utc),
+                        finished_at=datetime.now(UTC),
                     )
                     return ExecutionStatus.FAILED
 
         assert raw_items is not None
         try:
-            parsed = adapter.parse_items(raw_items, primary_item_limit=primary_item_limit)
+            parsed = adapter.parse_items(
+                raw_items, primary_item_limit=primary_item_limit
+            )
         except ProviderError as exc:
             self._repo.record_collection_error(
                 error_id=f"{contract.run_id}-parse-err",
@@ -103,7 +106,7 @@ class PipelineRunner:
                 execution_status=ExecutionStatus.FAILED,
                 result_state=ResultState.NOT_EVALUATED,
                 completeness_state=CompletenessState.UNKNOWN,
-                finished_at=datetime.now(timezone.utc),
+                finished_at=datetime.now(UTC),
             )
             return ExecutionStatus.FAILED
 
@@ -137,6 +140,6 @@ class PipelineRunner:
             completeness_state=completeness,
             items_fetched=count,
             items_persisted=count,
-            finished_at=datetime.now(timezone.utc),
+            finished_at=datetime.now(UTC),
         )
         return status

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 from src.sti.control_plane import ControlPlaneRepository
@@ -50,7 +50,7 @@ class BronzeWriter:
         items: list[dict[str, Any]],
         now_utc: datetime | None = None,
     ) -> BronzeWriteResult:
-        now = now_utc or datetime.now(timezone.utc)
+        now = now_utc or datetime.now(UTC)
         object_key = f"{platform.lower()}/{market_scope.lower()}/{run_date}/{run_id}/part-000.jsonl"
         payload = "\n".join(
             json.dumps(item, ensure_ascii=False, sort_keys=True) for item in items
@@ -81,7 +81,9 @@ class BronzeWriter:
 class BronzeCleanupJob:
     """Idempotent cleanup job for expired Bronze S3 objects."""
 
-    def __init__(self, s3_client: S3ClientProtocol, bucket_name: str = "sti-bronze") -> None:
+    def __init__(
+        self, s3_client: S3ClientProtocol, bucket_name: str = "sti-bronze"
+    ) -> None:
         self._s3 = s3_client
         self._bucket = bucket_name
 
@@ -105,7 +107,7 @@ class BronzeCleanupJob:
         limit: int = 100,
     ) -> dict[str, list[str]]:
         """Fetch expired manifests from PostgreSQL, delete from S3, and update manifest state."""
-        now = now_utc or datetime.now(timezone.utc)
+        now = now_utc or datetime.now(UTC)
         expired = repo.list_expired_manifests(now, limit=limit)
         deleted: list[str] = []
         failed: list[str] = []

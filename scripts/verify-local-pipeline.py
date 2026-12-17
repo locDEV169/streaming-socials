@@ -10,7 +10,7 @@ import subprocess
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from src.sti.adapters import ApifyActorFetcher, YugenoxInstagramTrendsAdapter
+from src.sti.adapters import ApifyActorFetcher, ApifyInstagramSearchAdapter, YugenoxInstagramTrendsAdapter
 from src.sti.contracts.control_plane import (
     CanonicalRunContract,
     CollectionMode,
@@ -56,35 +56,69 @@ def _load_dotenv(env_path: pathlib.Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Verify Phase 2 + Phase 3 pipeline locally.")
     parser.add_argument("--live", action="store_true", help="Fetch 3 live items from Apify instead of fixture.")
+    parser.add_argument("--market", choices=["global", "vn", "both"], default="global", help="Market to run (default: global).")
     parser.add_argument("--write-trino", action="store_true", help="MERGE INTO Silver & Gold tables in local Trino.")
     args = parser.parse_args()
 
-    adapter = YugenoxInstagramTrendsAdapter()
-    if args.live:
-        _load_dotenv(FIXTURE_PATH.parent.parent.parent / ".env")
-        token = os.getenv("APIFY_API_TOKEN", "").strip()
-        if not token:
-            raise RuntimeError("Missing APIFY_API_TOKEN in .env")
-        print("[LIVE] Fetching 3 items from yugenox/instagram-trends-scraper...")
-        raw_items = ApifyActorFetcher(token).fetch(
-            "yugenox/instagram-trends-scraper", {"resultsLimit": 3}
-        )
-        fetched = adapter.parse_items(raw_items, primary_item_limit=3)
+    markets = ["global", "vn"] if args.market == "both" else [args.market]
+    for mkt in markets:
+        _run_market(mkt, live=args.live, write_trino=args.write_trino)
+
+
+def _run_market(mkt: str, *, live: bool, write_trino: bool) -> None:
+    print(f"\n=== Running market: {mkt.upper()} ===")
+    if mkt == "vn":
+        adapter = ApifyInstagramSearchAdapter()
+        if live:
+            _load_dotenv(FIXTURE_PATH.parent.parent.parent / ".env")
+            token = os.getenv("APIFY_API_TOKEN", "").strip()
+            if not token:
+                raise RuntimeError("Missing APIFY_API_TOKEN in .env")
+            print("[LIVE] Fetching 3 items from apify/instagram-search-scraper (vietnam)...")
+            raw_items = ApifyActorFetcher(token).fetch(
+                "apify/instagram-search-scraper", {"search": "vietnam", "searchType": "hashtag", "resultsLimit": 3}
+            )
+            fetched = adapter.parse_items(raw_items, primary_item_limit=3)
+        else:
+            raw_items = [{"id": "vn-1", "name": "vietnam"}, {"id": "vn-2", "name": "saigon"}]
+            fetched = adapter.parse_items(raw_items)
+        source_id = "apify_ig_search_vn"
+        market_scope = MarketScope.VIETNAM
+        source_type = SourceType.SEARCH_DISCOVERY
+        market_confidence = MarketConfidence.MEDIUM
+        run_id = "local-run-vn-001"
     else:
-        raw_items = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
-        fetched = adapter.parse_items(raw_items)
+        adapter = YugenoxInstagramTrendsAdapter()
+        if live:
+            _load_dotenv(FIXTURE_PATH.parent.parent.parent / ".env")
+            token = os.getenv("APIFY_API_TOKEN", "").strip()
+            if not token:
+                raise RuntimeError("Missing APIFY_API_TOKEN in .env")
+            print("[LIVE] Fetching 3 items from yugenox/instagram-trends-scraper...")
+            raw_items = ApifyActorFetcher(token).fetch(
+                "yugenox/instagram-trends-scraper", {"resultsLimit": 3}
+            )
+            fetched = adapter.parse_items(raw_items, primary_item_limit=3)
+        else:
+            raw_items = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+            fetched = adapter.parse_items(raw_items)
+        source_id = "yugenox_ig_global"
+        market_scope = MarketScope.GLOBAL
+        source_type = SourceType.TREND_FEED
+        market_confidence = MarketConfidence.HIGH
+        run_id = "local-run-001"
 
     now = datetime(2026, 12, 17, 6, 0, 0, tzinfo=UTC)
     run_contract = CanonicalRunContract(
-        run_id="local-run-001",
-        logical_run_key="ig-global-2026-12-17",
+        run_id=run_id,
+        logical_run_key=f"ig-{mkt}-2026-12-17",
         attempt_no=1,
-        source_id="yugenox_ig_global",
-        source_config_id="cfg-ig-global-v1",
+        source_id=source_id,
+        source_config_id=f"cfg-ig-{mkt}-v1",
         platform=Platform.INSTAGRAM,
-        market_scope=MarketScope.GLOBAL,
-        source_type=SourceType.TREND_FEED,
-        market_confidence=MarketConfidence.HIGH,
+        market_scope=market_scope,
+        source_type=source_type,
+        market_confidence=market_confidence,
         mode=CollectionMode.PRIMARY,
         execution_status=ExecutionStatus.SUCCEEDED,
         result_state=ResultState.HAS_DATA,
@@ -190,8 +224,8 @@ def main() -> None:
         f"[STI-301..306] Top: {len(top_trends)}, Opp: {opp['candidate_status']}, Insight: {insight['status']}, Alerts to send: {len(unsent)}"
     )
 
-    if args.write_trino:
-        _write_to_trino(quality.valid_records, scored, run_contract)
+    if write_trino:
+        _write_to_trino(quality.valid_records, scored, entities, aliases, [opp], run_contract)
 
 
 def _sql_str(val: object) -> str:
@@ -200,7 +234,14 @@ def _sql_str(val: object) -> str:
     return "'" + str(val).replace("'", "''") + "'"
 
 
-def _write_to_trino(valid_records: list[dict], gold_snapshots: list[dict], run_contract: CanonicalRunContract) -> None:
+def _write_to_trino(
+    valid_records: list[dict],
+    gold_snapshots: list[dict],
+    entities: list[dict],
+    aliases: list[dict],
+    opportunities: list[dict],
+    run_contract: CanonicalRunContract,
+) -> None:
     stmts: list[str] = []
     for rec in valid_records:
         obs_ts = f"TIMESTAMP '{rec['observed_at_utc'].strftime('%Y-%m-%d %H:%M:%S.%f')}' AT TIME ZONE 'UTC'"
@@ -244,6 +285,49 @@ WHEN NOT MATCHED THEN INSERT (
     {_sql_str(snap['platform'])}, {_sql_str(snap['source_type'])}, {snap['observation_count']}, {snap['content_count']}, {snap['creator_count']},
     {snap['source_rank'] if snap['source_rank'] is not None else 'NULL'}, {pop}, {_sql_str(snap['lifecycle_stage'])}, {_sql_str(snap['score_components'])},
     {run_arr}, {'TRUE' if snap['is_truncated'] else 'FALSE'}, {_sql_str(snap['transform_version'])}, {now_ts}, {now_ts}
+);"""
+        )
+
+    for ent in entities:
+        now_ts = f"TIMESTAMP '{ent['created_at'].strftime('%Y-%m-%d %H:%M:%S.%f')}' AT TIME ZONE 'UTC'"
+        tags_arr = "ARRAY[" + ", ".join(_sql_str(t) for t in ent["secondary_tags"]) + "]" if ent["secondary_tags"] else "CAST(ARRAY[] AS ARRAY(VARCHAR))"
+        stmts.append(
+            f"""MERGE INTO iceberg.sti_gold.trend_entities AS t
+USING (SELECT {_sql_str(ent['trend_id'])} AS trend_id) AS s
+ON (t.trend_id = s.trend_id)
+WHEN NOT MATCHED THEN INSERT (
+    trend_id, canonical_name, canonical_key, primary_category, secondary_tags, language, taxonomy_version, created_at, updated_at
+) VALUES (
+    {_sql_str(ent['trend_id'])}, {_sql_str(ent['canonical_name'])}, {_sql_str(ent['canonical_key'])}, {_sql_str(ent['primary_category'])}, {tags_arr}, {_sql_str(ent['language'])}, {_sql_str(ent['taxonomy_version'])}, {now_ts}, {now_ts}
+);"""
+        )
+
+    for al in aliases:
+        now_ts = f"TIMESTAMP '{al['created_at'].strftime('%Y-%m-%d %H:%M:%S.%f')}' AT TIME ZONE 'UTC'"
+        stmts.append(
+            f"""MERGE INTO iceberg.sti_gold.trend_aliases AS t
+USING (SELECT {_sql_str(al['alias_id'])} AS alias_id) AS s
+ON (t.alias_id = s.alias_id)
+WHEN NOT MATCHED THEN INSERT (
+    alias_id, trend_id, platform, alias_type, raw_alias, normalized_alias, ascii_folded_alias, language, match_method, confidence, evidence_observation_id, algorithm_version, created_at
+) VALUES (
+    {_sql_str(al['alias_id'])}, {_sql_str(al['trend_id'])}, {_sql_str(al['platform'])}, {_sql_str(al['alias_type'])}, {_sql_str(al['raw_alias'])}, {_sql_str(al['normalized_alias'])}, {_sql_str(al['ascii_folded_alias'])}, {_sql_str(al['language'])}, {_sql_str(al['match_method'])}, CAST({al['confidence']} AS DECIMAL(5,4)), {_sql_str(al['evidence_observation_id'])}, {_sql_str(al['algorithm_version'])}, {now_ts}
+);"""
+        )
+
+    for opp in opportunities:
+        ws_ts = f"TIMESTAMP '{opp['window_start'].strftime('%Y-%m-%d %H:%M:%S.%f')}' AT TIME ZONE 'UTC'"
+        we_ts = f"TIMESTAMP '{opp['window_end'].strftime('%Y-%m-%d %H:%M:%S.%f')}' AT TIME ZONE 'UTC'"
+        now_ts = f"TIMESTAMP '{opp['created_at'].strftime('%Y-%m-%d %H:%M:%S.%f')}' AT TIME ZONE 'UTC'"
+        ev_arr = "ARRAY[" + ", ".join(_sql_str(e) for e in opp["evidence_ids"]) + "]"
+        stmts.append(
+            f"""MERGE INTO iceberg.sti_gold.opportunity_candidates AS t
+USING (SELECT {_sql_str(opp['candidate_id'])} AS candidate_id) AS s
+ON (t.candidate_id = s.candidate_id)
+WHEN NOT MATCHED THEN INSERT (
+    candidate_id, global_trend_id, vn_trend_id, target_market, window_start, window_end, candidate_status, score_components, evidence_ids, transform_version, created_at
+) VALUES (
+    {_sql_str(opp['candidate_id'])}, {_sql_str(opp['global_trend_id'])}, {_sql_str(opp['vn_trend_id'])}, {_sql_str(opp['target_market'])}, {ws_ts}, {we_ts}, {_sql_str(opp['candidate_status'])}, {_sql_str(opp['score_components'])}, {ev_arr}, {_sql_str(opp['transform_version'])}, {now_ts}
 );"""
         )
 

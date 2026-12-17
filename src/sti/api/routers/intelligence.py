@@ -64,3 +64,24 @@ def list_opportunities(
             status="ok" if rows else "empty",
         ),
     )
+
+
+@router.get("/insights", response_model=ApiResponse[list[dict]])
+def list_insights(
+    trend_id: str | None = Query(default=None),
+    market_scope: str | None = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=200),
+) -> ApiResponse[list[dict]]:
+    filters = ["1=1"]
+    if trend_id:
+        filters.append(f"trend_id = '{trend_id.replace(chr(39), '')}'")
+    if market_scope:
+        filters.append(f"market_scope = '{market_scope.replace(chr(39), '')}'")
+    where = " AND ".join(filters)
+    rows = safe_trino(
+        f"SELECT * FROM iceberg.sti_gold.ai_insights WHERE {where} ORDER BY generated_at DESC LIMIT {limit}"
+    )
+    return ApiResponse(
+        data=rows,
+        meta=ApiMeta(total=len(rows), limit=limit, offset=0, market_scope=market_scope, status="ok" if rows else "empty"),
+    )

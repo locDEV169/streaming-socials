@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import unicodedata
-from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from typing import Any, Optional
+from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from typing import Any
 
 from src.sti.adapters.instagram import build_observation_id, canonical_external_id
 from src.sti.contracts.control_plane import CanonicalRunContract, MarketConfidence
@@ -22,15 +22,21 @@ _ENUM_TO_CONFIDENCE: dict[MarketConfidence, Decimal] = {
 }
 
 
-def normalize_display_name(raw_display_name: Optional[str], fallback: Optional[str] = None) -> Optional[str]:
+def normalize_display_name(
+    raw_display_name: str | None, fallback: str | None = None
+) -> str | None:
     """Normalize display name with NFC, falling back if missing/blank."""
-    candidate = raw_display_name if (raw_display_name is not None and raw_display_name.strip()) else fallback
+    candidate = (
+        raw_display_name
+        if (raw_display_name is not None and raw_display_name.strip())
+        else fallback
+    )
     if candidate is None or not str(candidate).strip():
         return None
     return unicodedata.normalize("NFC", str(candidate).strip())
 
 
-def normalize_tag_key(raw_value: Optional[str]) -> Optional[str]:
+def normalize_tag_key(raw_value: str | None) -> str | None:
     """Normalize hashtag/alias key using NFKC, stripping leading '#', and casefolding."""
     if raw_value is None:
         return None
@@ -40,7 +46,7 @@ def normalize_tag_key(raw_value: Optional[str]) -> Optional[str]:
     return cleaned.casefold()
 
 
-def parse_utc_timestamp(value: Any) -> Optional[datetime]:
+def parse_utc_timestamp(value: Any) -> datetime | None:
     """Parse ISO-8601 timestamp into timezone-aware UTC datetime; reject naive datetimes."""
     if value is None:
         return None
@@ -54,11 +60,11 @@ def parse_utc_timestamp(value: Any) -> Optional[datetime]:
             raw = raw[:-1] + "+00:00"
         dt = datetime.fromisoformat(raw)
     else:
-        raise ValueError(f"Unsupported timestamp type: {type(value).__name__}")
+        raise ValueError(f"Unsupported timestamp type: {type(value).__name__}")  # noqa: TRY004
 
     if dt.tzinfo is None or dt.utcoffset() is None:
         raise ValueError("Naive timestamps without timezone offset are not allowed.")
-    return dt.astimezone(timezone.utc)
+    return dt.astimezone(UTC)
 
 
 def normalize_market_confidence(value: Any) -> Decimal:
@@ -70,7 +76,9 @@ def normalize_market_confidence(value: Any) -> Decimal:
     except (InvalidOperation, ValueError) as exc:
         raise ValueError(f"Invalid market_confidence value: {value!r}") from exc
     if dec < _CONFIDENCE_MIN or dec > _CONFIDENCE_MAX:
-        raise ValueError(f"market_confidence must be between 0.0000 and 1.0000, got {dec}")
+        raise ValueError(
+            f"market_confidence must be between 0.0000 and 1.0000, got {dec}"
+        )
     return dec
 
 
@@ -78,21 +86,33 @@ def normalize_observation_record(
     item: dict[str, Any],
     run_contract: CanonicalRunContract,
     snapshot_id: str,
-    collected_at_utc: Optional[datetime] = None,
+    collected_at_utc: datetime | None = None,
     market_confidence_override: Any = None,
 ) -> dict[str, Any]:
     """Normalize a raw adapter item into a Silver-ready observation record."""
-    collected = parse_utc_timestamp(collected_at_utc) or datetime.now(timezone.utc)
-    raw_scraped = item.get("scraped_at") if "scraped_at" in item else item.get("scrapedAt")
-    observed = parse_utc_timestamp(raw_scraped) or run_contract.observation_window.end_utc
+    collected = parse_utc_timestamp(collected_at_utc) or datetime.now(UTC)
+    raw_scraped = (
+        item.get("scraped_at") if "scraped_at" in item else item.get("scrapedAt")
+    )
+    observed = (
+        parse_utc_timestamp(raw_scraped) or run_contract.observation_window.end_utc
+    )
 
     raw_keyword = item.get("keyword") or item.get("name") or item.get("caption")
-    raw_display = item.get("display_name") if "display_name" in item else item.get("displayName")
+    raw_display = (
+        item.get("display_name") if "display_name" in item else item.get("displayName")
+    )
 
-    conf_input = market_confidence_override if market_confidence_override is not None else run_contract.market_confidence
+    conf_input = (
+        market_confidence_override
+        if market_confidence_override is not None
+        else run_contract.market_confidence
+    )
 
     return {
-        "observation_id": build_observation_id(snapshot_id, run_contract.source_id, item),
+        "observation_id": build_observation_id(
+            snapshot_id, run_contract.source_id, item
+        ),
         "canonical_external_id": canonical_external_id(item),
         "raw_keyword": raw_keyword,
         "raw_display_name": raw_display,

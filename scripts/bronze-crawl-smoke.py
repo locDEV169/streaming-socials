@@ -6,7 +6,7 @@ import os
 import ssl
 import sys
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -55,15 +55,19 @@ def main() -> None:
         "s3",
         endpoint_url=require_any_env("SUPABASE_S3_ENDPOINT_URL", "S3_ENDPOINT_URL"),
         region_name=os.getenv("S3_REGION", "us-east-1").strip() or "us-east-1",
-        aws_access_key_id=require_any_env("SUPABASE_S3_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID"),
-        aws_secret_access_key=require_any_env("SUPABASE_S3_SECRET_ACCESS_KEY", "AWS_SECRET_ACCESS_KEY"),
+        aws_access_key_id=require_any_env(
+            "SUPABASE_S3_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID"
+        ),
+        aws_secret_access_key=require_any_env(
+            "SUPABASE_S3_SECRET_ACCESS_KEY", "AWS_SECRET_ACCESS_KEY"
+        ),
     )
     bucket = os.getenv("BRONZE_BUCKET", "sti-bronze").strip() or "sti-bronze"
 
     run_id = str(uuid.uuid4())
     source_id = "00000000-0000-4000-8000-000000000001"
     source_config_id = "00000000-0000-4000-8000-000000000002"
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     parsed = urlparse(db_url)
     ssl_ctx = ssl.create_default_context()
@@ -132,7 +136,7 @@ def main() -> None:
             items=[{"id": "smoke-1", "url": "https://instagram.com/p/smoke-1"}],
             now_utc=now,
         )
-        print(f"SUCCESS: Wrote Bronze object & manifest")
+        print("SUCCESS: Wrote Bronze object & manifest")
         print(f"  run_id     : {run_id}")
         print(f"  object_key : {write_res.object_key}")
         print(f"  expires_at : {write_res.expires_at.isoformat()}")
