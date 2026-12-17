@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Generic, TypeVar
+from typing import Any, Generic, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 T = TypeVar("T")
 
@@ -29,6 +29,13 @@ class ApiMeta(BaseModel):
     )
     is_truncated: bool = False
     status: str = "ok"  # ok | empty | stale | partial
+
+    @field_validator("freshness_utc", mode="before")
+    @classmethod
+    def _parse_trino_utc(cls, v: Any) -> Any:
+        if isinstance(v, str) and v.endswith(" UTC"):
+            return v[:-4].replace(" ", "T") + "+00:00"
+        return v
 
 
 class ApiResponse(BaseModel, Generic[T]):

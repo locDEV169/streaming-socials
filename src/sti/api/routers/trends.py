@@ -81,10 +81,17 @@ def get_trend_detail(trend_id: str) -> ApiResponse[dict]:
     aliases = safe_trino(
         f"SELECT * FROM iceberg.sti_gold.trend_aliases WHERE trend_id = '{tid}'"
     )
-    if not entities and not aliases:
+    snapshots = safe_trino(
+        f"SELECT * FROM iceberg.sti_gold.trend_snapshots WHERE trend_id = '{tid}' ORDER BY window_end DESC LIMIT 1"
+    )
+    if not entities and not aliases and not snapshots:
         raise HTTPException(status_code=404, detail="Trend not found")
     return ApiResponse(
-        data={"entity": entities[0] if entities else None, "aliases": aliases},
+        data={
+            "entity": entities[0] if entities else None,
+            "aliases": aliases,
+            "latest_snapshot": snapshots[0] if snapshots else None,
+        },
         meta=ApiMeta(total=1, limit=1, offset=0, status="ok"),
     )
 

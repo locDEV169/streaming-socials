@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Optional, Protocol
+from typing import Any, Protocol
 
 
 class ProviderError(RuntimeError):
@@ -21,8 +21,8 @@ class AdapterFetchResult:
 
     items: list[dict[str, Any]]
     is_truncated: bool = False
-    truncation_reason: Optional[str] = None
-    dataset_id: Optional[str] = None
+    truncation_reason: str | None = None
+    dataset_id: str | None = None
 
 
 class BaseProviderAdapter(Protocol):
@@ -35,6 +35,6 @@ class BaseProviderAdapter(Protocol):
         self,
         raw_items: list[dict[str, Any]],
         *,
-        primary_item_limit: Optional[int] = None,
-        dataset_id: Optional[str] = None,
+        primary_item_limit: int | None = None,
+        dataset_id: str | None = None,
     ) -> AdapterFetchResult: ...

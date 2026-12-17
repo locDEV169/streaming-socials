@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Optional
 
 
 class ContractValidationError(ValueError):
@@ -71,9 +70,13 @@ class ObservationWindow:
 
     def validate(self) -> None:
         if self.start_utc.tzinfo is None or self.end_utc.tzinfo is None:
-            raise ContractValidationError("ObservationWindow timestamps must be timezone-aware (UTC).")
+            raise ContractValidationError(
+                "ObservationWindow timestamps must be timezone-aware (UTC)."
+            )
         if self.end_utc <= self.start_utc:
-            raise ContractValidationError("ObservationWindow end_utc must be after start_utc.")
+            raise ContractValidationError(
+                "ObservationWindow end_utc must be after start_utc."
+            )
 
 
 @dataclass(frozen=True)
@@ -99,17 +102,17 @@ class CanonicalRunContract:
     result_state: ResultState = ResultState.NOT_EVALUATED
     completeness_state: CompletenessState = CompletenessState.UNKNOWN
     market_confidence: MarketConfidence = MarketConfidence.UNKNOWN
-    parent_run_id: Optional[str] = None
-    dataset_id: Optional[str] = None
+    parent_run_id: str | None = None
+    dataset_id: str | None = None
     items_fetched: int = 0
     items_persisted: int = 0
     is_truncated: bool = False
-    truncation_reason: Optional[str] = None
-    cost_estimate: Optional[Decimal] = None
-    cost_actual: Optional[Decimal] = None
-    currency: Optional[str] = None
-    started_at_utc: Optional[datetime] = None
-    finished_at_utc: Optional[datetime] = None
+    truncation_reason: str | None = None
+    cost_estimate: Decimal | None = None
+    cost_actual: Decimal | None = None
+    currency: str | None = None
+    started_at_utc: datetime | None = None
+    finished_at_utc: datetime | None = None
     metadata: dict[str, str] = field(default_factory=dict)
 
     def validate(self) -> None:
@@ -147,13 +150,25 @@ class CanonicalRunContract:
 
     def _validate_timestamps(self) -> None:
         if self.scheduled_at_utc.tzinfo is None:
-            raise ContractValidationError("scheduled_at_utc must be timezone-aware (UTC).")
+            raise ContractValidationError(
+                "scheduled_at_utc must be timezone-aware (UTC)."
+            )
         if self.started_at_utc is not None and self.started_at_utc.tzinfo is None:
-            raise ContractValidationError("started_at_utc must be timezone-aware (UTC).")
+            raise ContractValidationError(
+                "started_at_utc must be timezone-aware (UTC)."
+            )
         if self.finished_at_utc is not None and self.finished_at_utc.tzinfo is None:
-            raise ContractValidationError("finished_at_utc must be timezone-aware (UTC).")
-        if self.started_at_utc and self.finished_at_utc and self.finished_at_utc < self.started_at_utc:
-            raise ContractValidationError("finished_at_utc cannot be earlier than started_at_utc.")
+            raise ContractValidationError(
+                "finished_at_utc must be timezone-aware (UTC)."
+            )
+        if (
+            self.started_at_utc
+            and self.finished_at_utc
+            and self.finished_at_utc < self.started_at_utc
+        ):
+            raise ContractValidationError(
+                "finished_at_utc cannot be earlier than started_at_utc."
+            )
 
     def _validate_state_shape(self) -> None:
         non_evaluated_statuses = {
@@ -171,18 +186,30 @@ class CanonicalRunContract:
 
         if self.execution_status == ExecutionStatus.SUCCEEDED:
             if self.result_state not in {ResultState.HAS_DATA, ResultState.EMPTY}:
-                raise ContractValidationError("SUCCEEDED runs must have result_state=HAS_DATA or EMPTY.")
+                raise ContractValidationError(
+                    "SUCCEEDED runs must have result_state=HAS_DATA or EMPTY."
+                )
             return
 
     def _validate_counts_and_truncation(self) -> None:
         if self.items_fetched < 0 or self.items_persisted < 0:
-            raise ContractValidationError("items_fetched and items_persisted must be >= 0.")
+            raise ContractValidationError(
+                "items_fetched and items_persisted must be >= 0."
+            )
         if self.items_persisted > self.items_fetched:
-            raise ContractValidationError("items_persisted cannot exceed items_fetched.")
-        if self.is_truncated and (not self.truncation_reason or not self.truncation_reason.strip()):
-            raise ContractValidationError("truncation_reason is required when is_truncated=True.")
+            raise ContractValidationError(
+                "items_persisted cannot exceed items_fetched."
+            )
+        if self.is_truncated and (
+            not self.truncation_reason or not self.truncation_reason.strip()
+        ):
+            raise ContractValidationError(
+                "truncation_reason is required when is_truncated=True."
+            )
         if not self.is_truncated and self.truncation_reason is not None:
-            raise ContractValidationError("truncation_reason must be None when is_truncated=False.")
+            raise ContractValidationError(
+                "truncation_reason must be None when is_truncated=False."
+            )
 
     def _validate_cost(self) -> None:
         if self.cost_estimate is not None and self.cost_estimate < 0:
@@ -192,4 +219,6 @@ class CanonicalRunContract:
         if (self.cost_estimate is not None or self.cost_actual is not None) and (
             not self.currency or not self.currency.strip()
         ):
-            raise ContractValidationError("currency is required when cost_estimate or cost_actual is set.")
+            raise ContractValidationError(
+                "currency is required when cost_estimate or cost_actual is set."
+            )

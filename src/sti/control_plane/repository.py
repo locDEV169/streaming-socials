@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Optional, Protocol
+from typing import Any, Protocol
 
 from src.sti.contracts import (
     CanonicalRunContract,
@@ -15,7 +15,7 @@ from src.sti.contracts import (
 
 class CursorProtocol(Protocol):
     def execute(self, query: str, params: tuple[Any, ...] = ()) -> Any: ...
-    def fetchone(self) -> Optional[tuple[Any, ...]]: ...
+    def fetchone(self) -> tuple[Any, ...] | None: ...
     def fetchall(self) -> list[tuple[Any, ...]]: ...
 
 
@@ -86,7 +86,7 @@ class ControlPlaneRepository:
         completeness_state: CompletenessState,
         items_fetched: int = 0,
         items_persisted: int = 0,
-        finished_at: Optional[datetime] = None,
+        finished_at: datetime | None = None,
     ) -> None:
         """Update run state; PostgreSQL trigger guard_run_state_transition enforces validity."""
         sql = """
@@ -182,9 +182,7 @@ class ControlPlaneRepository:
         )
         self._conn.commit()
 
-    def list_expired_manifests(
-        self, now_utc: datetime, limit: int = 100
-    ) -> list[str]:
+    def list_expired_manifests(self, now_utc: datetime, limit: int = 100) -> list[str]:
         """Return object_keys ready for 7-day cleanup."""
         sql = """
             SELECT object_key
