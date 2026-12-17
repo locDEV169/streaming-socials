@@ -38,3 +38,8 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# Docker local volumes
+docker/airflow/logs/
+docker/iceberg/warehouse/
+docker/minio/data/
