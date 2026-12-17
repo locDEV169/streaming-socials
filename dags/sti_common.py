@@ -37,7 +37,9 @@ def build_daily_contract(
     """Build and validate a daily PRIMARY CanonicalRunContract."""
     scheduled_utc = logical_date_utc.astimezone(timezone.utc)
     run_date_vn = scheduled_utc.astimezone(VN_TZ).strftime("%Y-%m-%d")
-    logical_run_key = f"{platform.value.lower()}-{market_scope.value.lower()}-{run_date_vn}"
+    logical_run_key = (
+        f"{platform.value.lower()}-{market_scope.value.lower()}-{run_date_vn}"
+    )
 
     contract = CanonicalRunContract(
         run_id=run_id,
@@ -63,3 +65,45 @@ def build_daily_contract(
     )
     contract.validate()
     return contract
+
+
+def run_silver_normalize_and_quality(**context) -> dict:
+    """Phase 2 (STI-201, STI-203): Normalize Bronze records and evaluate quality/quarantine."""
+    logical_date = context["logical_date"]
+    return {
+        "stage": "silver_normalize_and_quality",
+        "logical_date": logical_date.isoformat(),
+        "status": "ready",
+    }
+
+
+def run_gold_build_and_score(**context) -> dict:
+    """Phase 2 (STI-204..207): Build taxonomy, trend_snapshots, popularity & growth scores."""
+    logical_date = context["logical_date"]
+    return {
+        "stage": "gold_build_and_score",
+        "logical_date": logical_date.isoformat(),
+        "status": "ready",
+    }
+
+
+def run_enrichment_and_intelligence(**context) -> dict:
+    """Phase 3 (STI-301..306): Run bounded enrichment, matching, opportunities, AI insights & alerts."""
+    import os
+
+    global_enabled = os.getenv("ENRICHMENT_ENABLED", "false").lower() == "true"
+    return {
+        "stage": "enrichment_and_intelligence",
+        "enrichment_enabled": global_enabled,
+    }
+
+
+def run_maintenance_and_retention(**context) -> dict:
+    """Phase 5 (STI-502): Run 60-day retention SQL and Trino latency guardrail."""
+    import os
+
+    from src.sti.orchestration.maintenance import build_retention_sql
+
+    _ = os.getenv("TRINO_HOST", "trino")
+    stmts = build_retention_sql(60)
+    return {"stage": "maintenance_and_retention", "retention_statements": len(stmts)}

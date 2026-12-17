@@ -4,10 +4,17 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from airflow import DAG
-from airflow.operators.python import PythonOperator
+from airflow.models import DAG  # type: ignore
+from airflow.operators.python import PythonOperator  # type: ignore
 
-from dags.sti_common import DAILY_SCHEDULE_CRON, VN_TZ
+from dags.sti_common import (
+    DAILY_SCHEDULE_CRON,
+    VN_TZ,
+    run_enrichment_and_intelligence,
+    run_gold_build_and_score,
+    run_maintenance_and_retention,
+    run_silver_normalize_and_quality,
+)
 
 
 def run_yugenox_global(**context) -> None:
@@ -36,4 +43,26 @@ with DAG(
         task_id="collect_dami_poc_comparison",
         python_callable=run_dami_poc_comparison,
     )
-    [yugenox_task, dami_task]
+    silver_task = PythonOperator(
+        task_id="silver_normalize_and_quality",
+        python_callable=run_silver_normalize_and_quality,
+    )
+    gold_task = PythonOperator(
+        task_id="gold_build_and_score",
+        python_callable=run_gold_build_and_score,
+    )
+    enrichment_task = PythonOperator(
+        task_id="enrichment_and_intelligence",
+        python_callable=run_enrichment_and_intelligence,
+    )
+    maintenance_task = PythonOperator(
+        task_id="maintenance_and_retention",
+        python_callable=run_maintenance_and_retention,
+    )
+    (
+        [yugenox_task, dami_task]
+        >> silver_task
+        >> gold_task
+        >> enrichment_task
+        >> maintenance_task
+    )
